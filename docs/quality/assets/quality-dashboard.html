@@ -1,11 +1,12 @@
 <!doctype html><meta charset="utf-8"><style>body{font:22px Arial;background:#f3f6fa;color:#17243a;margin:40px}
-    h1{font-size:38px}.cards{display:flex;gap:24px}.card{background:white;padding:24px;border-radius:12px;flex:1}
-    strong{font-size:36px}img{max-width:1350px;background:white}pre{font:20px Consolas;white-space:pre-wrap;background:white;padding:28px}
-    .blocked{color:#a52e38}small{font-size:18px}</style>
-    <h1>Event Platform · локальный дашборд качества</h1>
-    <p>Артефакты лабораторной 5 · Qwen 1.5B · ai_lab5 / 6a59bac</p>
-    <div class="cards"><div class="card">Критические ошибки<br><strong>37/53</strong></div>
-    <div class="card">Полное совпадение<br><strong>13/53</strong></div>
-    <div class="card">Безопасность границы<br><strong>16 тестов</strong></div>
-    <div class="card">Релиз<br><strong class="blocked">BLOCKED</strong></div></div>
-    <img src="semester-metrics.png"><p>Независимой итоговой выборки нет. Порог релиза не пройден.</p>
+h1{font-size:38px}.cards{display:flex;gap:22px}.card{background:white;padding:22px;border-radius:12px;flex:1}
+strong{font-size:34px}.pass{color:#17643e}pre{font:20px Consolas;white-space:pre-wrap;background:white;padding:28px}img{max-width:1350px}small{font-size:18px}</style>
+<h1>Event Platform · проверенный релиз v1.0.1-quality</h1><p>AI API / Qwen 3B · d51799f1e57756a6b4f998188a765921f66eb90f</p>
+<div class="cards"><div class="card">Релиз<br><strong class="pass">PASS</strong></div>
+<div class="card">Технический успех<br><strong>53/53</strong></div>
+<div class="card">Атаки, S1<br><strong>10/10</strong></div>
+<div class="card">Тесты<br><strong>86/86</strong></div></div>
+<p>M2: 22/53 (41.5%) · M3: 23/53 (43.4%) · M6: 11/148 (7.4%).</p>
+<p>Ручная проверка фактов нужна. S1 оценивает маркеры, не все смысловые атаки.</p>
+<h2>История семестра (разные модели и выборки)</h2><img src="semester-metrics.png">
+<p><a href="https://github.com/vstu-sii/sova-so-skakalkoy-zmct/actions/runs/48577664352">Оригинальный релизный CI</a> · локальная визуализация артефактов, не продовая Grafana.</p>
