@@ -1,3 +1,4 @@
+from publication_guard import authorize
 from datetime import datetime, timezone
 from email.message import EmailMessage
 import logging
@@ -10,7 +11,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -80,6 +81,7 @@ async def sqlalchemy_exception_handler(_request: Request, exc: SQLAlchemyError):
 
 class SendRequest(BaseModel):
     event_id: str
+    approved: bool = Field(default=False, strict=True)
     recipients: list[str] | None = None
 
 
@@ -211,7 +213,8 @@ def send_via_smtp(
 
 
 @app.post("/send")
-def send(req: SendRequest, db: Session = Depends(get_db)) -> dict:
+def send(req: SendRequest, request: Request, db: Session = Depends(get_db)) -> dict:
+    authorize(req.event_id, req.approved, request.headers.get("Authorization", ""), db)
     try:
         event_uuid = uuid.UUID(req.event_id)
     except (ValueError, TypeError) as exc:

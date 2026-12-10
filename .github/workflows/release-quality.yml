@@ -1,0 +1,57 @@
+name: Release Quality
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing immutable release tag to verify
+        required: true
+        type: string
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  full-regression:
+    uses: ./.github/workflows/quality-gates.yml
+    with:
+      release_ref: ${{ inputs.release_tag || github.ref_name }}
+
+  release-gate:
+    name: Release Quality Gate
+    needs: [full-regression]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+      RELEASE_RESULT: ${{ needs.full-regression.result }}
+    steps:
+      - name: Require completed successful full regression
+        run: test "$RELEASE_RESULT" = success
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.release_tag || github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-quality.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: quality-shard-*
+          path: release-shards
+      - uses: actions/download-artifact@v4
+        with:
+          name: critical-test-evidence
+          path: release-results/tests
+      - name: Verify tag provenance and pack all 55 actual evaluations
+        run: python -m tests.evals.release_pack --tag "$RELEASE_TAG" --results release-shards --output release-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-quality-evidence
+          path: release-results/
+          retention-days: 30

@@ -1,3 +1,4 @@
+from publication_guard import authorize
 from datetime import datetime, timezone
 import logging
 import os
@@ -9,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import httpx
 from prometheus_fastapi_instrumentator import Instrumentator
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -81,6 +82,7 @@ async def sqlalchemy_exception_handler(_request: Request, exc: SQLAlchemyError):
 
 class PublishRequest(BaseModel):
     event_id: str
+    approved: bool = Field(default=False, strict=True)
 
 
 def resolve_vk_credentials(event_row: dict) -> tuple[str, str] | None:
@@ -164,7 +166,8 @@ def publish_to_vk_api(group_id: str, access_token: str, message: str) -> str:
 
 
 @app.post("/publish")
-def publish(req: PublishRequest, db: Session = Depends(get_db)) -> dict:
+def publish(req: PublishRequest, request: Request, db: Session = Depends(get_db)) -> dict:
+    authorize(req.event_id, req.approved, request.headers.get("Authorization", ""), db)
     try:
         event_uuid = uuid.UUID(req.event_id)
     except (ValueError, TypeError) as exc:

@@ -8,6 +8,9 @@ on:
       - 'backend/**'
       - 'api/**'
       - 'docs/quality/golden-dataset/**'
+      - 'docs/quality/**'
+      - '.github/workflows/**'
+      - 'requirements*.txt'
       - 'tests/evals/**'
   push:
     branches: [feature/quality_lab3]

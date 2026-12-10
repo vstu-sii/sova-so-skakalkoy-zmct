@@ -1,3 +1,4 @@
+import { getAuthToken } from '@/lib/auth'
 const EXTRACTOR_URL = '/api/extractor'
 const COMPOSER_URL = '/api/composer'
 const VK_PUBLISHER_URL = '/api/vk-publisher'
@@ -287,16 +288,24 @@ export function subscribeToEvent(
 }
 
 export function publishEventToVk(eventId: string): Promise<PublishVkResponse> {
+  if (!window.confirm('Подтвердить публикацию этого мероприятия в ВК?')) {
+    return Promise.reject(new ApiError('Публикация отменена'))
+  }
   return request<PublishVkResponse>(`${VK_PUBLISHER_URL}/publish`, {
     method: 'POST',
-    body: { event_id: eventId },
+    body: { event_id: eventId, approved: true },
+    token: getAuthToken(),
   })
 }
 
 export function sendEventMailing(eventId: string): Promise<MailerSendResponse> {
+  if (!window.confirm('Подтвердить отправку письма подписчикам этого мероприятия?')) {
+    return Promise.reject(new ApiError('Рассылка отменена'))
+  }
   return request<MailerSendResponse>(`${MAILER_URL}/send`, {
     method: 'POST',
-    body: { event_id: eventId },
+    body: { event_id: eventId, approved: true },
+    token: getAuthToken(),
   })
 }
 

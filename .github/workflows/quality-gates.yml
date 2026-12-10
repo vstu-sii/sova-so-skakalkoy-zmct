@@ -1,6 +1,13 @@
 name: Quality Gates
 
 on:
+  workflow_call:
+    inputs:
+      release_ref:
+        description: Immutable release tag to check instead of the caller branch
+        required: false
+        type: string
+        default: ''
   pull_request:
     branches: [main]
   merge_group:
@@ -24,6 +31,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ inputs.release_ref || github.ref }}
       - name: Detect whether ML or golden dataset files changed
         id: scope
         shell: bash
@@ -107,6 +115,8 @@ jobs:
       OLLAMA_NUM_PARALLEL: '1'
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_ref || github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -171,6 +181,8 @@ jobs:
           fi
       - uses: actions/checkout@v4
         if: needs.critical.outputs.run_ml_evals == 'true'
+        with:
+          ref: ${{ inputs.release_ref || github.ref }}
       - uses: actions/setup-python@v5
         if: needs.critical.outputs.run_ml_evals == 'true'
         with:

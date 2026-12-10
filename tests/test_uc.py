@@ -1,5 +1,6 @@
 """Traceable critical UC checks using real HTTP handlers and local SQLite."""
 import importlib.util
+import sys
 import json
 from email.message import EmailMessage
 from pathlib import Path
@@ -19,7 +20,11 @@ ROOT = Path(__file__).resolve().parents[1]
 def load_service(name):
     spec = importlib.util.spec_from_file_location(name, ROOT / "services" / name / "main.py")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    sys.path.insert(0, str(ROOT / "services" / name))
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.pop(0)
     return module
 
 
@@ -30,7 +35,6 @@ def post(client, path, payload, key, code=200):
 
 
 def extract(client):
-    # A happy-path fixture must actually contain the facts returned by its mock.
     payload = BODY | {"text": "Встреча. Обсуждение. 20 ноября 2026 в 18:00. "
                       "Москва, ул. Мира, 5. Цена 1000 рублей. Запись в личные сообщения."}
     result = post(client, "/v1/ai/extractions", payload, "uc-extract")
@@ -127,7 +131,7 @@ def test_uc09_unapproved_event_cannot_generate_or_publish(client):
         ("mailer", "/send", {"event_id": "draft", "recipients": []}),
     ]:
         with TestClient(load_service(name).app) as channel:
-            assert channel.post(route, json=body).status_code == 404
+            assert channel.post(route, json=body).status_code == 401
 
 
 def test_uc10_email_title_special_characters_stay_in_one_header(client):
