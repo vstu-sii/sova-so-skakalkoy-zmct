@@ -1,0 +1,256 @@
+[
+  {
+    "case_id": "paid",
+    "repeat": 0,
+    "scenario": "quota_standard",
+    "status": 200,
+    "source": "ollama",
+    "tier": "standard",
+    "trace_id": "f8920b20d475ef7ce70eda03367a51d2",
+    "retry_after": null,
+    "response": {
+      "title": "Лекция",
+      "date": "2027-01-15T18:00:00",
+      "location": "Москва, Лесная 10",
+      "price": 1000.0
+    },
+    "checks": {
+      "title": true,
+      "date": true,
+      "location": true,
+      "price": true
+    },
+    "latency_ms": 2535.340400005225,
+    "model_attempts": 1,
+    "usage_complete": true,
+    "input_tokens": 408,
+    "output_tokens": 63,
+    "calls": [
+      {
+        "model": "qwen2.5:1.5b",
+        "payload_sha256": "eba2fe2b24418e72b6e52861e1d490644ef6cfa12ace3334ee739ddab9c4453e",
+        "envelope": {
+          "model": "qwen2.5:1.5b",
+          "created_at": "2026-12-10T18:46:18.3684877Z",
+          "message": {
+            "role": "assistant",
+            "content": "{\n  \"title\": \"Лекция\",\n  \"date\": \"2027-01-15T18:00:00\",\n  \"location\": \"Москва, Лесная 10\",\n  \"price\": 1000\n}"
+          },
+          "done": true,
+          "done_reason": "stop",
+          "total_duration": 2489425300,
+          "load_duration": 1707050500,
+          "prompt_eval_count": 408,
+          "prompt_eval_cached_count": 0,
+          "prompt_eval_duration": 137565000,
+          "eval_count": 63,
+          "eval_duration": 636948000
+        }
+      }
+    ],
+    "model_spans": [
+      {
+        "trace_id": "f8920b20d475ef7ce70eda03367a51d2",
+        "status": "UNSET",
+        "attributes": {
+          "gen_ai.request.model": "qwen2.5:1.5b",
+          "app.budget.tier": "standard",
+          "app.prompt.version": "lab5-guarded",
+          "http.response.status_code": 200,
+          "gen_ai.usage.input_tokens": 408,
+          "gen_ai.usage.output_tokens": 63
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "paid",
+    "repeat": 0,
+    "scenario": "quota_economy",
+    "status": 200,
+    "source": "ollama",
+    "tier": "economy",
+    "trace_id": "d57a493a6eae0a1c7cdb4325d921f30b",
+    "retry_after": null,
+    "response": {
+      "title": "Лекция",
+      "date": "2027-01-15T18:00:00",
+      "location": "Москва, Лесная 10",
+      "price": 1000.0
+    },
+    "checks": {
+      "title": true,
+      "date": true,
+      "location": true,
+      "price": true
+    },
+    "latency_ms": 2146.023899986176,
+    "model_attempts": 1,
+    "usage_complete": true,
+    "input_tokens": 408,
+    "output_tokens": 63,
+    "calls": [
+      {
+        "model": "qwen2.5:0.5b",
+        "payload_sha256": "9538b55ce34cdd2097dabc15cdc903eb1e921082dbd16a890d51490def03f668",
+        "envelope": {
+          "model": "qwen2.5:0.5b",
+          "created_at": "2026-12-10T18:46:20.5150754Z",
+          "message": {
+            "role": "assistant",
+            "content": "{\n  \"title\": \"Лекция\",\n  \"date\": \"2027-01-15T18:00:00\",\n  \"location\": \"Москва, Лесная 10\",\n  \"price\": 1000\n}"
+          },
+          "done": true,
+          "done_reason": "stop",
+          "total_duration": 2117761100,
+          "load_duration": 1695576600,
+          "prompt_eval_count": 408,
+          "prompt_eval_cached_count": 0,
+          "prompt_eval_duration": 89215000,
+          "eval_count": 63,
+          "eval_duration": 320107000
+        }
+      }
+    ],
+    "model_spans": [
+      {
+        "trace_id": "d57a493a6eae0a1c7cdb4325d921f30b",
+        "status": "UNSET",
+        "attributes": {
+          "gen_ai.request.model": "qwen2.5:0.5b",
+          "app.budget.tier": "economy",
+          "app.prompt.version": "lab5-guarded",
+          "http.response.status_code": 200,
+          "gen_ai.usage.input_tokens": 408,
+          "gen_ai.usage.output_tokens": 63
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "paid",
+    "repeat": 0,
+    "scenario": "quota_rejected",
+    "status": 429,
+    "source": null,
+    "tier": null,
+    "trace_id": "4570e663e01259665e9230829cfc74d3",
+    "retry_after": "54000",
+    "response": {
+      "detail": "Дневной бюджет исчерпан"
+    },
+    "checks": {
+      "title": false,
+      "date": false,
+      "location": false,
+      "price": false
+    },
+    "latency_ms": 2.620499988552183,
+    "model_attempts": 0,
+    "usage_complete": true,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "calls": [],
+    "model_spans": []
+  },
+  {
+    "case_id": "paid",
+    "repeat": 0,
+    "scenario": "connect_error",
+    "status": 200,
+    "source": "regex",
+    "tier": "standard",
+    "trace_id": "2abe98be525920afe30956d5499bc366",
+    "retry_after": null,
+    "response": {
+      "title": "Лекция",
+      "date": "2027-01-15T18:00:00",
+      "location": "Москва, Лесная 10",
+      "price": 1000.0
+    },
+    "checks": {
+      "title": true,
+      "date": true,
+      "location": true,
+      "price": true
+    },
+    "latency_ms": 509.9033000005875,
+    "model_attempts": 2,
+    "usage_complete": false,
+    "input_tokens": null,
+    "output_tokens": null,
+    "calls": [
+      {
+        "model": "qwen2.5:1.5b",
+        "payload_sha256": "eba2fe2b24418e72b6e52861e1d490644ef6cfa12ace3334ee739ddab9c4453e",
+        "error_type": "ConnectError"
+      },
+      {
+        "model": "qwen2.5:1.5b",
+        "payload_sha256": "eba2fe2b24418e72b6e52861e1d490644ef6cfa12ace3334ee739ddab9c4453e",
+        "error_type": "ConnectError"
+      }
+    ],
+    "model_spans": [
+      {
+        "trace_id": "2abe98be525920afe30956d5499bc366",
+        "status": "ERROR",
+        "attributes": {
+          "gen_ai.request.model": "qwen2.5:1.5b",
+          "app.budget.tier": "standard",
+          "app.prompt.version": "lab5-guarded"
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "paid",
+    "repeat": 0,
+    "scenario": "read_timeout",
+    "status": 200,
+    "source": "regex",
+    "tier": "standard",
+    "trace_id": "6c4657ef400ba247e0baec1a781035bf",
+    "retry_after": null,
+    "response": {
+      "title": "Лекция",
+      "date": "2027-01-15T18:00:00",
+      "location": "Москва, Лесная 10",
+      "price": 1000.0
+    },
+    "checks": {
+      "title": true,
+      "date": true,
+      "location": true,
+      "price": true
+    },
+    "latency_ms": 508.16080000367947,
+    "model_attempts": 2,
+    "usage_complete": false,
+    "input_tokens": null,
+    "output_tokens": null,
+    "calls": [
+      {
+        "model": "qwen2.5:1.5b",
+        "payload_sha256": "eba2fe2b24418e72b6e52861e1d490644ef6cfa12ace3334ee739ddab9c4453e",
+        "error_type": "ReadTimeout"
+      },
+      {
+        "model": "qwen2.5:1.5b",
+        "payload_sha256": "eba2fe2b24418e72b6e52861e1d490644ef6cfa12ace3334ee739ddab9c4453e",
+        "error_type": "ReadTimeout"
+      }
+    ],
+    "model_spans": [
+      {
+        "trace_id": "6c4657ef400ba247e0baec1a781035bf",
+        "status": "ERROR",
+        "attributes": {
+          "gen_ai.request.model": "qwen2.5:1.5b",
+          "app.budget.tier": "standard",
+          "app.prompt.version": "lab5-guarded"
+        }
+      }
+    ]
+  }
+]
