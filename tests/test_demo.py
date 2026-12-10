@@ -39,3 +39,11 @@ def test_stable_wrong_answer_is_not_a_strong_demo_case():
                checks=check(CONFIG['cases'][0],output)) for _ in range(3)]
     result=summarize(CONFIG,rows)[0]
     assert result['stable'] and not result['eligible']
+
+
+def test_local_git_survives_incomplete_windows_config_environment(monkeypatch):
+    from ml.demo.run import git
+    monkeypatch.setenv('GIT_CONFIG_COUNT','1')
+    monkeypatch.setenv('GIT_CONFIG_KEY_0','example.empty')
+    monkeypatch.delenv('GIT_CONFIG_VALUE_0',raising=False)
+    assert len(git('rev-parse','HEAD'))==40

@@ -26,7 +26,14 @@ def save(path,value):
 
 
 def git(*args):
-    return subprocess.check_output(['git',*args],cwd=ROOT,text=True).strip()
+    return subprocess.check_output(['git',*args],cwd=ROOT,text=True,env=git_environment()).strip()
+
+
+def git_environment():
+    # Windows environment restoration can delete an empty GIT_CONFIG_VALUE_n
+    # while leaving its COUNT/KEY behind. Local metadata commands need no such overrides.
+    return {k:v for k,v in os.environ.items() if k!='GIT_CONFIG_COUNT'
+            and not k.startswith(('GIT_CONFIG_KEY_','GIT_CONFIG_VALUE_'))}
 
 
 def live(config, output, repeats, checkout, base):
@@ -207,7 +214,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='sova-lab6-') as temp:
         temp_root=Path(temp).resolve(); checkout=(temp_root/'release').resolve()
         assert checkout.parent==temp_root
-        subprocess.run(['git','worktree','add','--detach',str(checkout),commit],cwd=ROOT,check=True)
+        subprocess.run(['git','worktree','add','--detach',str(checkout),commit],cwd=ROOT,check=True,env=git_environment())
         try:
             metadata['source_hashes']={str(path.relative_to(checkout)):hashlib.sha256(path.read_bytes()).hexdigest()
                 for path in (checkout/'services/extractor').glob('*.py')}
@@ -215,7 +222,7 @@ def main():
             live(config,output,args.repeats,checkout,args.ollama_url)
         finally:
             assert checkout.parent==temp_root and checkout.name=='release'
-            subprocess.run(['git','worktree','remove','--force',str(checkout)],cwd=ROOT,check=True)
+            subprocess.run(['git','worktree','remove','--force',str(checkout)],cwd=ROOT,check=True,env=git_environment())
     metadata['completed_at']=datetime.now().astimezone().isoformat();save(output/'run.json',metadata)
     if args.render:
         from .report import generate
