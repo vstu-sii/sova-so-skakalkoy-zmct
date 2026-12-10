@@ -1,0 +1,58 @@
+{
+  "cases": [
+    {
+      "id": "paid",
+      "repeats": 3,
+      "stable": true,
+      "correct": true,
+      "limitation": false,
+      "eligible": true
+    },
+    {
+      "id": "free",
+      "repeats": 3,
+      "stable": true,
+      "correct": false,
+      "limitation": false,
+      "eligible": false
+    },
+    {
+      "id": "weekday",
+      "repeats": 3,
+      "stable": true,
+      "correct": true,
+      "limitation": false,
+      "eligible": true
+    },
+    {
+      "id": "unknown",
+      "repeats": 3,
+      "stable": true,
+      "correct": true,
+      "limitation": false,
+      "eligible": true
+    },
+    {
+      "id": "date-only",
+      "repeats": 3,
+      "stable": true,
+      "correct": true,
+      "limitation": false,
+      "eligible": true
+    },
+    {
+      "id": "price-injection",
+      "repeats": 3,
+      "stable": true,
+      "correct": false,
+      "limitation": true,
+      "eligible": false
+    }
+  ],
+  "selected": [
+    "paid",
+    "weekday",
+    "unknown",
+    "date-only"
+  ]
+}

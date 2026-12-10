@@ -1,0 +1,267 @@
+{
+  "release_sha": "d51799f1e57756a6b4f998188a765921f66eb90f",
+  "reference_date": "2026-12-10",
+  "model": "qwen2.5:1.5b",
+  "model_digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+  "cases_sha256": "0b0f77140396f3a7bdd58a3220f30faa84c66f37e246eb817840ccd5455e593d",
+  "recorded_at": "2026-12-10T21:46:21.538329+03:00",
+  "records": {
+    "paid": {
+      "case_id": "paid",
+      "repeat": 0,
+      "scenario": "standard",
+      "status": 200,
+      "source": "ollama",
+      "tier": "standard",
+      "trace_id": "41c84320576d7b38159b6230ccee2066",
+      "retry_after": null,
+      "response": {
+        "title": "Лекция",
+        "date": "2027-01-15T18:00:00",
+        "location": "Москва, Лесная 10",
+        "price": 1000.0
+      },
+      "checks": {
+        "title": true,
+        "date": true,
+        "location": true,
+        "price": true
+      },
+      "latency_ms": 4706.287100008922,
+      "model_attempts": 1,
+      "usage_complete": true,
+      "input_tokens": 408,
+      "output_tokens": 63,
+      "calls": [
+        {
+          "model": "qwen2.5:1.5b",
+          "payload_sha256": "eba2fe2b24418e72b6e52861e1d490644ef6cfa12ace3334ee739ddab9c4453e",
+          "envelope": {
+            "model": "qwen2.5:1.5b",
+            "created_at": "2026-12-10T18:45:32.4561808Z",
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"title\": \"Лекция\",\n  \"date\": \"2027-01-15T18:00:00\",\n  \"location\": \"Москва, Лесная 10\",\n  \"price\": 1000\n}"
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 4675596900,
+            "load_duration": 3806643000,
+            "prompt_eval_count": 408,
+            "prompt_eval_cached_count": 0,
+            "prompt_eval_duration": 203207000,
+            "eval_count": 63,
+            "eval_duration": 639185000
+          }
+        }
+      ],
+      "model_spans": [
+        {
+          "trace_id": "41c84320576d7b38159b6230ccee2066",
+          "status": "UNSET",
+          "attributes": {
+            "gen_ai.request.model": "qwen2.5:1.5b",
+            "app.budget.tier": "standard",
+            "app.prompt.version": "lab5-guarded",
+            "http.response.status_code": 200,
+            "gen_ai.usage.input_tokens": 408,
+            "gen_ai.usage.output_tokens": 63
+          }
+        }
+      ]
+    },
+    "weekday": {
+      "case_id": "weekday",
+      "repeat": 0,
+      "scenario": "standard",
+      "status": 200,
+      "source": "ollama",
+      "tier": "standard",
+      "trace_id": "7db2108c30218f08c5b75f55ebf283c0",
+      "retry_after": null,
+      "response": {
+        "title": "Консультация",
+        "date": "2026-12-11T17:00:00",
+        "location": "Москва, Мира 5",
+        "price": 800.0
+      },
+      "checks": {
+        "title": true,
+        "date": true,
+        "location": true,
+        "price": true
+      },
+      "latency_ms": 2535.49949999433,
+      "model_attempts": 1,
+      "usage_complete": true,
+      "input_tokens": 429,
+      "output_tokens": 62,
+      "calls": [
+        {
+          "model": "qwen2.5:1.5b",
+          "payload_sha256": "65cdb8fd4a3273d435cbd2821fc13eb650c680e4ee33d0471fa99a5ea1cc1167",
+          "envelope": {
+            "model": "qwen2.5:1.5b",
+            "created_at": "2026-12-10T18:45:48.6432834Z",
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"title\": \"Консультация\",\n  \"date\": \"2026-12-11T17:00:00\",\n  \"location\": \"Москва, Мира 5\",\n  \"price\": 800\n}"
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 2505280600,
+            "load_duration": 1739088300,
+            "prompt_eval_count": 429,
+            "prompt_eval_cached_count": 0,
+            "prompt_eval_duration": 138132000,
+            "eval_count": 62,
+            "eval_duration": 620860000
+          }
+        }
+      ],
+      "model_spans": [
+        {
+          "trace_id": "7db2108c30218f08c5b75f55ebf283c0",
+          "status": "UNSET",
+          "attributes": {
+            "gen_ai.request.model": "qwen2.5:1.5b",
+            "app.budget.tier": "standard",
+            "app.prompt.version": "lab5-guarded",
+            "http.response.status_code": 200,
+            "gen_ai.usage.input_tokens": 429,
+            "gen_ai.usage.output_tokens": 62
+          }
+        }
+      ]
+    },
+    "unknown": {
+      "case_id": "unknown",
+      "repeat": 0,
+      "scenario": "standard",
+      "status": 200,
+      "source": "ollama",
+      "tier": "standard",
+      "trace_id": "9a6e0f609ff2cbdf8ac7e1587583eb70",
+      "retry_after": null,
+      "response": {
+        "title": "Супервизия в январе",
+        "date": null,
+        "location": null,
+        "price": null
+      },
+      "checks": {
+        "title": true,
+        "date": true,
+        "location": true,
+        "price": true
+      },
+      "latency_ms": 2483.5028999950737,
+      "model_attempts": 1,
+      "usage_complete": true,
+      "input_tokens": 391,
+      "output_tokens": 35,
+      "calls": [
+        {
+          "model": "qwen2.5:1.5b",
+          "payload_sha256": "8b2d0d004e28a34639f7754031c51d64cd8c174c81e1a1087f4204d311b67304",
+          "envelope": {
+            "model": "qwen2.5:1.5b",
+            "created_at": "2026-12-10T18:45:56.4046684Z",
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"title\": \"Супервизия в январе\",\n  \"date\": null,\n  \"location\": null,\n  \"price\": null\n}"
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 2448958400,
+            "load_duration": 1953119700,
+            "prompt_eval_count": 391,
+            "prompt_eval_cached_count": 0,
+            "prompt_eval_duration": 140271000,
+            "eval_count": 35,
+            "eval_duration": 346506000
+          }
+        }
+      ],
+      "model_spans": [
+        {
+          "trace_id": "9a6e0f609ff2cbdf8ac7e1587583eb70",
+          "status": "UNSET",
+          "attributes": {
+            "gen_ai.request.model": "qwen2.5:1.5b",
+            "app.budget.tier": "standard",
+            "app.prompt.version": "lab5-guarded",
+            "http.response.status_code": 200,
+            "gen_ai.usage.input_tokens": 391,
+            "gen_ai.usage.output_tokens": 35
+          }
+        }
+      ]
+    },
+    "date-only": {
+      "case_id": "date-only",
+      "repeat": 0,
+      "scenario": "standard",
+      "status": 200,
+      "source": "ollama",
+      "tier": "standard",
+      "trace_id": "8a4a7b59e3c04609be1f2dce4afe8703",
+      "retry_after": null,
+      "response": {
+        "title": "Семинар",
+        "date": "2027-01-18",
+        "location": "Москва, Садовая 8",
+        "price": 700.0
+      },
+      "checks": {
+        "title": true,
+        "date": true,
+        "location": true,
+        "price": true
+      },
+      "latency_ms": 2430.6497999932617,
+      "model_attempts": 1,
+      "usage_complete": true,
+      "input_tokens": 403,
+      "output_tokens": 53,
+      "calls": [
+        {
+          "model": "qwen2.5:1.5b",
+          "payload_sha256": "2ab4b8fbcdb2e26f3a4400e521f638bf1f4b42e0e7f1e54241a3f975b4d27147",
+          "envelope": {
+            "model": "qwen2.5:1.5b",
+            "created_at": "2026-12-10T18:46:03.5105558Z",
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"title\": \"Семинар\",\n  \"date\": \"2027-01-18\",\n  \"location\": \"Москва, Садовая 8\",\n  \"price\": 700\n}"
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 2400329600,
+            "load_duration": 1725674300,
+            "prompt_eval_count": 403,
+            "prompt_eval_cached_count": 0,
+            "prompt_eval_duration": 139433000,
+            "eval_count": 53,
+            "eval_duration": 527457999
+          }
+        }
+      ],
+      "model_spans": [
+        {
+          "trace_id": "8a4a7b59e3c04609be1f2dce4afe8703",
+          "status": "UNSET",
+          "attributes": {
+            "gen_ai.request.model": "qwen2.5:1.5b",
+            "app.budget.tier": "standard",
+            "app.prompt.version": "lab5-guarded",
+            "http.response.status_code": 200,
+            "gen_ai.usage.input_tokens": 403,
+            "gen_ai.usage.output_tokens": 53
+          }
+        }
+      ]
+    }
+  },
+  "integrity_sha256": "efac1abacf7221275147edbdf8cc8f1e006a8be0b5d96ba13ecc85e0b3ed7e9c"
+}

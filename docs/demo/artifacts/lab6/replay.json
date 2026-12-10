@@ -1,0 +1,70 @@
+[
+  {
+    "case_id": "paid",
+    "latency_ms": 1.2003000010736287,
+    "mode": "recorded_snapshot",
+    "live_inference": false,
+    "release_sha": "d51799f1e57756a6b4f998188a765921f66eb90f",
+    "reference_date": "2026-12-10",
+    "recorded_at": "2026-12-10T21:48:46.088059+03:00",
+    "response": {
+      "title": "Лекция",
+      "date": "2027-01-15T18:00:00",
+      "location": "Москва, Лесная 10",
+      "price": 1000.0
+    },
+    "additional_model_tokens": 0,
+    "warning": "Записанный ответ. Это не живой вызов и не разрешение публикации."
+  },
+  {
+    "case_id": "weekday",
+    "latency_ms": 0.7167999865487218,
+    "mode": "recorded_snapshot",
+    "live_inference": false,
+    "release_sha": "d51799f1e57756a6b4f998188a765921f66eb90f",
+    "reference_date": "2026-12-10",
+    "recorded_at": "2026-12-10T21:48:46.088059+03:00",
+    "response": {
+      "title": "Консультация",
+      "date": "2026-12-11T17:00:00",
+      "location": "Москва, Мира 5",
+      "price": 800.0
+    },
+    "additional_model_tokens": 0,
+    "warning": "Записанный ответ. Это не живой вызов и не разрешение публикации."
+  },
+  {
+    "case_id": "unknown",
+    "latency_ms": 0.8544999873265624,
+    "mode": "recorded_snapshot",
+    "live_inference": false,
+    "release_sha": "d51799f1e57756a6b4f998188a765921f66eb90f",
+    "reference_date": "2026-12-10",
+    "recorded_at": "2026-12-10T21:48:46.088059+03:00",
+    "response": {
+      "title": "Супервизия в январе",
+      "date": null,
+      "location": null,
+      "price": null
+    },
+    "additional_model_tokens": 0,
+    "warning": "Записанный ответ. Это не живой вызов и не разрешение публикации."
+  },
+  {
+    "case_id": "date-only",
+    "latency_ms": 0.8416000055149198,
+    "mode": "recorded_snapshot",
+    "live_inference": false,
+    "release_sha": "d51799f1e57756a6b4f998188a765921f66eb90f",
+    "reference_date": "2026-12-10",
+    "recorded_at": "2026-12-10T21:48:46.088059+03:00",
+    "response": {
+      "title": "Семинар",
+      "date": "2027-01-18",
+      "location": "Москва, Садовая 8",
+      "price": 700.0
+    },
+    "additional_model_tokens": 0,
+    "warning": "Записанный ответ. Это не живой вызов и не разрешение публикации."
+  }
+]

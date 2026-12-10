@@ -47,3 +47,24 @@ def test_local_git_survives_incomplete_windows_config_environment(monkeypatch):
     monkeypatch.setenv('GIT_CONFIG_KEY_0','example.empty')
     monkeypatch.delenv('GIT_CONFIG_VALUE_0',raising=False)
     assert len(git('rev-parse','HEAD'))==40
+
+
+def test_committed_demo_evidence_has_three_live_repeats_and_valid_snapshots():
+    import json
+    from pathlib import Path
+    root=Path(__file__).resolve().parents[1]
+    folder=root/'docs/demo/artifacts/lab6'
+    config=json.loads((root/'ml/demo/cases.json').read_text(encoding='utf-8'))
+    meta=json.loads((folder/'run.json').read_text(encoding='utf-8'))
+    rows=[json.loads(s) for s in (folder/'requests.jsonl').read_text(encoding='utf-8').splitlines()]
+    summary=json.loads((folder/'summary.json').read_text(encoding='utf-8'))
+    cache=json.loads((folder/'snapshots.json').read_text(encoding='utf-8'))
+    assert meta['config_sha256']==digest(config) and meta['release_sha']==config['release_sha']
+    assert meta['completed_at'] and len(rows)==len(config['cases'])*3
+    assert 3<=len(summary['selected'])<=5
+    case_map={c['id']:c for c in config['cases']}
+    for key in summary['selected']:
+        group=[r for r in rows if r['case_id']==key]
+        assert len(group)==3 and len({digest(r['response']) for r in group})==1
+        assert all(r['status']==200 and r['source']=='ollama' and all(check(case_map[key],r['response']).values()) for r in group)
+        assert replay(cache,config,key)['live_inference'] is False
