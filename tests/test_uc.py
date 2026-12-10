@@ -35,7 +35,9 @@ def post(client, path, payload, key, code=200):
 
 
 def extract(client):
-    result = post(client, "/v1/ai/extractions", BODY, "uc-extract")
+    payload = BODY | {"text": "Встреча. Обсуждение. 20 ноября 2026 в 18:00. "
+                      "Москва, ул. Мира, 5. Цена 1000 рублей. Запись в личные сообщения."}
+    result = post(client, "/v1/ai/extractions", payload, "uc-extract")
     return "/v1/events/" + result["event_id"], result["candidate"]
 
 

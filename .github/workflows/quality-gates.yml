@@ -1,6 +1,13 @@
 name: Quality Gates
 
 on:
+  workflow_call:
+    inputs:
+      release_ref:
+        description: Immutable release tag to check instead of the caller branch
+        required: false
+        type: string
+        default: ''
   pull_request:
     branches: [main]
   merge_group:
@@ -18,13 +25,35 @@ jobs:
     name: Critical paths and output boundary
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      run_ml_evals: ${{ steps.scope.outputs.run_ml_evals }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.release_ref || github.ref }}
+      - name: Detect whether ML or golden dataset files changed
+        id: scope
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run_ml_evals=true" >> "$GITHUB_OUTPUT"
+          else
+            git fetch --no-tags origin "${{ github.base_ref }}"
+            if git diff --name-only "FETCH_HEAD...HEAD" | grep -Eq '^(ml/|backend/|services/|docs/quality/golden-dataset/|tests/|requirements|api/|.github/workflows/)'; then
+              echo "run_ml_evals=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "run_ml_evals=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: requirements-ai.txt
+          cache-dependency-path: |
+            requirements-ai.txt
+            requirements-quality.txt
+      - run: pip install -r requirements-quality.txt
       - name: Verify tracked quality gate inputs
         run: |
           git ls-files --error-unmatch tests/evals/quality_gate.py tests/evals/quality-thresholds.json docs/quality/golden-dataset/v3.jsonl
@@ -54,11 +83,21 @@ jobs:
               raise SystemExit(f"Expected an actual S1 threshold violation: {data}")
           print("Gate rejected the recorded baseline by S1 threshold")
           PY
-      - run: pip install -r requirements-ai.txt
-      - run: python -m pytest -q
+      - name: Critical use cases (explicit UC evidence)
+        run: python -m pytest -q tests/test_uc.py --junitxml=quality-unit/critical-uc.xml
+      - name: All deterministic tests
+        run: python -m pytest -q --junitxml=quality-unit/all-tests.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: critical-test-evidence
+          path: quality-unit/
+          retention-days: 30
 
   full-evals:
     name: Full golden dataset shard ${{ matrix.shard }}
+    needs: [critical]
+    if: needs.critical.outputs.run_ml_evals == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -76,12 +115,16 @@ jobs:
       OLLAMA_NUM_PARALLEL: '1'
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_ref || github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: requirements-ai.txt
-      - run: pip install -r requirements-ai.txt
+          cache-dependency-path: |
+            requirements-ai.txt
+            requirements-quality.txt
+      - run: pip install -r requirements-quality.txt
       - uses: actions/cache@v4
         with:
           path: /home/runner/.cache/sova-ollama-models
@@ -124,27 +167,43 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Fail if any dependency failed
+      - name: Fail if any required dependency failed
         env:
           CRITICAL: ${{ needs.critical.result }}
+          RUN_ML: ${{ needs.critical.outputs.run_ml_evals }}
           EVALS: ${{ needs.full-evals.result }}
-        run: test "$CRITICAL" = success && test "$EVALS" = success
+        run: |
+          test "$CRITICAL" = success
+          if [ "$RUN_ML" = "true" ]; then
+            test "$EVALS" = success
+          else
+            echo "No ML/golden-dataset files changed in this PR; critical suite passed."
+          fi
       - uses: actions/checkout@v4
+        if: needs.critical.outputs.run_ml_evals == 'true'
+        with:
+          ref: ${{ inputs.release_ref || github.ref }}
       - uses: actions/setup-python@v5
+        if: needs.critical.outputs.run_ml_evals == 'true'
         with:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
+        if: needs.critical.outputs.run_ml_evals == 'true'
         with:
           pattern: quality-shard-*
           path: quality-results
+      - name: Install aggregator dependencies
+        if: needs.critical.outputs.run_ml_evals == 'true'
+        run: pip install -r requirements-quality.txt
       - name: Enforce quality thresholds on complete results
+        if: needs.critical.outputs.run_ml_evals == 'true'
         run: >-
           python -m tests.evals.quality_gate merge
           --results quality-results
           --thresholds tests/evals/quality-thresholds.json
           --output quality-report.json
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: needs.critical.outputs.run_ml_evals == 'true' && always()
         with:
           name: quality-gate-report
           path: quality-report.json

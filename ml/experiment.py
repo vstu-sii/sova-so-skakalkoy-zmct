@@ -18,7 +18,7 @@ from ml.models.baseline import Baseline, ModelError, merge_usage
 from ml.tracing import tracer
 
 
-async def run(args, *, model_factory=Baseline, prompt_version="lab3-v1"):
+async def run(args, *, model_factory=Baseline, prompt_version=None):
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
     source = Path(args.dataset)
@@ -30,6 +30,7 @@ async def run(args, *, model_factory=Baseline, prompt_version="lab3-v1"):
     if not rows:
         raise ValueError("empty dataset selection")
     model = model_factory()
+    prompt_version = prompt_version or model.extraction_prompt_version
     runtime = {}
     if model.provider == "ollama":
         async with httpx.AsyncClient(base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")) as http:
@@ -83,7 +84,8 @@ async def run(args, *, model_factory=Baseline, prompt_version="lab3-v1"):
         revision=subprocess.check_output(["git", "-c", f"safe.directory={Path.cwd().resolve().as_posix()}", "rev-parse", "HEAD"], text=True).strip(),
         timeout_seconds=model.timeout, deadline_seconds=model.deadline, runtime=runtime,
         working_tree_dirty=bool(subprocess.check_output(["git", "-c", f"safe.directory={Path.cwd().resolve().as_posix()}", "status", "--porcelain"], text=True).strip()),
-        baseline_source_sha256=hashlib.sha256(Path("ml/models/baseline.py").read_bytes()).hexdigest())
+        baseline_source_sha256=hashlib.sha256(Path("ml/models/baseline.py").read_bytes()).hexdigest(),
+        extraction_guards_sha256=hashlib.sha256(Path("ml/extraction_guards.py").read_bytes()).hexdigest())
     (out / "run.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
     return results
 

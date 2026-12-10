@@ -29,6 +29,19 @@ async def test_invalid_json_retries_and_counts_both_attempts(local):
     assert len(calls) == 2
 
 
+async def test_extraction_quarantines_model_links_before_return(local):
+    async def request(messages, schema):
+        return json.dumps(dict(event=EVENT | {'registration':'https://external.invalid/form',
+            'description':'Подробности на external.invalid'},issues=[])), zero_usage()
+    local._request = request
+    result = await local.extract('Встреча 20 ноября 2026 в 18:00. Цена 1000 рублей.',
+                                 '2026-10-29','Europe/Moscow')
+    assert result['event']['registration'] is result['event']['description'] is None
+    assert any(i['code']=='CONTENT_REVIEW' and i['blocking'] for i in result['issues'])
+    from jsonschema import Draft202012Validator
+    Draft202012Validator(EXTRACTION).validate({k:result[k] for k in ('event','issues')})
+
+
 async def test_quota_not_retried(local):
     calls = []
     async def request(messages, schema):

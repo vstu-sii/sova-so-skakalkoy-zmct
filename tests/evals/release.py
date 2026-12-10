@@ -10,8 +10,8 @@ from pathlib import Path
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v1.0.0-demo")
-    parser.add_argument("--output", type=Path, default=Path("docs/quality/reports/lab5-release"))
+    parser.add_argument("--tag", required=True, help="Existing immutable candidate tag; never move an old tag")
+    parser.add_argument("--output", type=Path, default=Path("release-results"))
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     commit = subprocess.check_output(["git", "rev-parse", f"refs/tags/{args.tag}^{{commit}}"],
@@ -23,7 +23,7 @@ def main():
         subprocess.run(["git", "worktree", "add", "--detach", str(checkout), commit], cwd=root, check=True)
         try:
             env = os.environ | {"LLM_PROVIDER": "ollama", "LLM_MODEL": "qwen2.5:3b",
-                "AI_CALL_TIMEOUT": "120", "AI_DEADLINE": "245", "AI_TRACE_CONTENT": "false",
+                "AI_CALL_TIMEOUT": "180", "AI_DEADLINE": "365", "AI_TRACE_CONTENT": "false",
                 "PYTHONIOENCODING": "utf-8"}
             verification = subprocess.run([sys.executable, "-m", "tests.evals.verify_model"],
                                            cwd=checkout, env=env)

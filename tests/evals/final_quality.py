@@ -29,6 +29,12 @@ def part(m):
 
 
 def write(path, text):
+    # Preserve the verified release evidence when rebuilding historical charts.
+    if path.name == "final-quality-report.md" and path.exists():
+        previous = path.read_text(encoding="utf-8")
+        marker = "\n## Проверенный новый релиз\n"
+        if marker in previous:
+            text = text.split(marker)[0] + marker + previous.split(marker,1)[1]
     path.write_text(text, encoding="utf-8")
 
 
@@ -121,7 +127,7 @@ Latency ядра 1.5B: p50 {final['E1']['p50_ms']/1000:.2f} с,
 p95 {final['E1']['p95_ms']/1000:.2f} с на локальной машине, не на сервере.
 Время ожидания человека и публикаций сюда не входит.
 
-## Зафиксированный релиз
+## История: отклонённый старый релиз
 
 Тег **{pin['tag']}**, коммит **{pin['commit']}**. Полный прогон выполнялся
 из отдельной detached-копии кода и датасета этого тега, модель Qwen 3B
@@ -135,9 +141,10 @@ legacy AI gate релиза. В теге ещё нет правок ai_lab5 и �
 
 Артефакты — reports/lab5-release. Пороги не изменялись. Новая workflow
 Release Quality позволяет повторить проверку тега и сохранить артефакты.
-GitHub Actions этой новой workflow ещё не запускался. Наличие зелёного
-чека на теге не подтверждено. Условие задания «зелёные gates на релизе»
-пока не выполнено и блокирует заявление о готовности релиза.
+На момент первоначальной сдачи GitHub Actions этой workflow ещё не запускался,
+а зелёный чек старого тега не был подтверждён. Этот исторический результат
+не заменяет проверку нового релиза. Подтверждённый новый тег описывается
+отдельно ниже с SHA, ссылкой на GitHub Actions и сохранёнными артефактами.
 
 ## Ограничения
 
