@@ -1,0 +1,11 @@
+{
+  "docs\\demo\\artifacts\\delivery-local-tests.xml": "8a1f9a509f494c37c9925bcdbf9328389e13af8faada5fff586c33a01617490a",
+  "docs\\demo\\artifacts\\delivery-model-rehearsal.json": "82fa172e19d32ea435461348154a3b55db01c305f560206eab32d14cb90b32e2",
+  "docs\\demo\\artifacts\\delivery-proxy-proof.json": "2aa80db0d9c621ef4099f1ba03a0de72b0998ca0bf9ccc5af672cda1270762e2",
+  "docs\\demo\\artifacts\\delivery-refresh-recovery.json": "27928985863787d15d3bde0b249388351e69f3b5437d7b5fb39ca14d03dd95c9",
+  "docs\\demo\\artifacts\\delivery-ui.json": "3f6e8db4ef0a98aeb5a29c6d106a531c4e4c3fd7bda6aa72efbd6415cc66289b",
+  "docs\\demo\\artifacts\\delivery-ui.png": "41071ee3d961facf0c9cedcf5a101b8a0a5ee2ea284b6186f20fa7c2f9bddb32",
+  "docs\\demo\\artifacts\\delivery-video-playback.json": "5236587c9b228e4f59547a57618b6444ecd638413a1b09e5a237f29008b47b32",
+  "docs\\demo\\artifacts\\delivery-ci\\api-and-seed.xml": "db75ea99ca038653e2c4b124651ad03079c471d06b228b73afb0cd52c98051e4",
+  "frontend\\public\\demo-backup.webm": "8b95ba7b45ece856e14e527742fa8b538277d102742b50d53e7a6b979bb8c579"
+}

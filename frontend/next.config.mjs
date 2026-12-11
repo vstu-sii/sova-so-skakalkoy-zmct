@@ -12,9 +12,6 @@ const nextConfig = {
       { source: '/api/mailer/:path*', destination: `${mailer}/:path*` },
     ]
   },
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     unoptimized: true,
   },

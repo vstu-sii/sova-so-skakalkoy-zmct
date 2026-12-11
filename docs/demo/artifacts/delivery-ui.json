@@ -1,0 +1,17 @@
+{
+  "completed_at": "2026-12-11T10:23:38.727Z",
+  "scope": "Actual local UI and FastAPI, SQLite ORM; publisher SQL adapter; synthetic users; VK_DRY_RUN=1; lost HTTP response injected by browser route. Not production/PostgreSQL verification.",
+  "checks": [
+    "edit persisted",
+    "public event updated",
+    "subscription saved",
+    "owner sees name and email",
+    "lost reply recovered via GET"
+  ],
+  "post_attempts": 1,
+  "status_reads": 1,
+  "page_errors": [],
+  "video": "frontend/public/demo-backup.webm",
+  "recorded_source_commit": "0eafd459f448a5cd2d3ac010694c30996312e0e1",
+  "later_change": "Dashboard refresh-error preservation is verified separately in delivery-refresh-recovery.json"
+}
