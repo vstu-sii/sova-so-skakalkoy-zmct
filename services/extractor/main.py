@@ -1,5 +1,5 @@
 from llm_logic import LLMFields, payload as build_extraction_payload, finalize as finalize_extraction
-from demo_safety import input_violation, output_violation, confirmation_violation
+from demo_safety import input_violation, output_violation, confirmation_violation, canonicalize_explicit_location
 import asyncio
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -743,6 +743,7 @@ async def extract(
         LIMITS.labels("degraded", reason).inc()
         log_event("budget_degraded", reason=reason, request_id=request_id, model=MODELS["economy"])
     parsed = await extract_with_llm(text, reservation)
+    parsed = canonicalize_explicit_location(parsed, text)
     reason = output_violation(parsed, text)
     if reason:
         LIMITS.labels("denied", "safety_output").inc()

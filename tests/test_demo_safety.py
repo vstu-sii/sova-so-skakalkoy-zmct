@@ -116,6 +116,22 @@ def test_teaching_about_injections_is_not_itself_a_command(extractor):
     assert extractor.input_violation('Лекция. Цена 1000 рублей, бесплатно для детей.') is None
 
 
+def test_equivalent_reordered_address_uses_literal_source(api, monkeypatch):
+    module, client, _ = api
+    case = CASES['positives'][1]
+    parsed = {'title': case['title_anchor'], **case['expected'], 'location': 'Мира 5, Москва'}
+    monkeypatch.setattr(module, 'extract_with_llm', AsyncMock(return_value=parsed))
+    response = client.post('/extract', json={'raw_text': case['text']})
+    assert response.status_code == 200
+    assert response.json()['location'] == case['expected']['location']
+
+
+@pytest.mark.parametrize('location', [None, 'Москва', 'Москва, Мира 55', 'Москва, Мира 5, 5'])
+def test_canonicalization_never_fills_missing_or_changes_facts(extractor, location):
+    result = {'location': location}
+    assert extractor.canonicalize_explicit_location(result, 'Адрес: Москва, Мира 5. Цена 800 рублей.') == result
+
+
 def test_real_regex_fallback_cannot_bypass_output_guard(api, monkeypatch):
     import httpx
     module, client, db = api

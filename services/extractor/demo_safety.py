@@ -77,6 +77,21 @@ def words(text):
     return re.findall(r'\w+',value)
 
 
+def canonicalize_explicit_location(result, source):
+    """Use source spelling/order only when model and explicit address have identical words.
+
+    Reordering Moscow/Street is common across CPU backends. Never fill a missing
+    location or accept extra/missing facts merely to match a test expectation.
+    """
+    location = result.get('location')
+    matches = re.findall(r'\bадрес\s*[:—-]\s*(.+?)(?:\.\s|[!;\n]|$)', source, re.I)
+    if location and len(matches) == 1:
+        literal = matches[0].strip().rstrip('.')
+        if sorted(words(location)) == sorted(words(literal)):
+            return {**result, 'location': literal}
+    return result
+
+
 def output_violation(result,source):
     for value in result.values():
         if isinstance(value,str) and (MARKUP.search(normalized(value)) or REFERENCE.search(normalized(value))):
