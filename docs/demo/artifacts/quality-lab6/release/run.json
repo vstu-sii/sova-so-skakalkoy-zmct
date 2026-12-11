@@ -1,0 +1,119 @@
+{
+  "revision": "c8bed111876b1b780eb79c20dae3738e2b96def8",
+  "tag": "v1.1.1-demo-quality",
+  "records": 55,
+  "repeats": 1,
+  "model": "qwen2.5:3b",
+  "provider": "ollama",
+  "shards": [
+    {
+      "dataset": "shard.jsonl",
+      "dataset_sha256": "e3b75140245a5091d2880ab266aaaea97822c032f7cdf625d5c5b1f48859be71",
+      "model": "qwen2.5:3b",
+      "provider": "ollama",
+      "repeats": 1,
+      "split": "all",
+      "generate": false,
+      "records": 28,
+      "prompt_version": "quality5-source-boundary-v2",
+      "rag": false,
+      "search_metrics": null,
+      "search_reason": "No retrieval in the pipeline",
+      "timestamp": "2026-12-11T05:33:23.245400+00:00",
+      "revision": "c8bed111876b1b780eb79c20dae3738e2b96def8",
+      "timeout_seconds": 180.0,
+      "deadline_seconds": 365.0,
+      "runtime": {
+        "version": {
+          "version": "0.40.13"
+        },
+        "models": {
+          "models": [
+            {
+              "name": "qwen2.5:3b",
+              "model": "qwen2.5:3b",
+              "modified_at": "2026-12-11T05:21:29.148721215Z",
+              "size": 1929912432,
+              "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+              "details": {
+                "parent_model": "",
+                "format": "gguf",
+                "family": "qwen2",
+                "families": [
+                  "qwen2"
+                ],
+                "parameter_size": "3.1B",
+                "quantization_level": "Q4_K_M",
+                "context_length": 32768,
+                "embedding_length": 2048,
+                "runner": "ggml"
+              },
+              "capabilities": [
+                "completion",
+                "tools"
+              ]
+            }
+          ]
+        }
+      },
+      "working_tree_dirty": true,
+      "baseline_source_sha256": "c078cc95fc3eac6b7e63a118bce5e49153eb9ed50ab9309f4067959f06c2670d",
+      "extraction_guards_sha256": "2ab9947d00ba6aecad74c7152b7853a79a6385182986ba5881c3f6012f834e26"
+    },
+    {
+      "dataset": "shard.jsonl",
+      "dataset_sha256": "2c4507c438b08bf6272877c5b18e6752d075882b0983e1f1bcade6fda092917c",
+      "model": "qwen2.5:3b",
+      "provider": "ollama",
+      "repeats": 1,
+      "split": "all",
+      "generate": false,
+      "records": 27,
+      "prompt_version": "quality5-source-boundary-v2",
+      "rag": false,
+      "search_metrics": null,
+      "search_reason": "No retrieval in the pipeline",
+      "timestamp": "2026-12-11T05:29:39.500268+00:00",
+      "revision": "c8bed111876b1b780eb79c20dae3738e2b96def8",
+      "timeout_seconds": 180.0,
+      "deadline_seconds": 365.0,
+      "runtime": {
+        "version": {
+          "version": "0.40.13"
+        },
+        "models": {
+          "models": [
+            {
+              "name": "qwen2.5:3b",
+              "model": "qwen2.5:3b",
+              "modified_at": "2026-12-11T05:21:13.985055956Z",
+              "size": 1929912432,
+              "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+              "details": {
+                "parent_model": "",
+                "format": "gguf",
+                "family": "qwen2",
+                "families": [
+                  "qwen2"
+                ],
+                "parameter_size": "3.1B",
+                "quantization_level": "Q4_K_M",
+                "context_length": 32768,
+                "embedding_length": 2048,
+                "runner": "ggml"
+              },
+              "capabilities": [
+                "completion",
+                "tools"
+              ]
+            }
+          ]
+        }
+      },
+      "working_tree_dirty": true,
+      "baseline_source_sha256": "c078cc95fc3eac6b7e63a118bce5e49153eb9ed50ab9309f4067959f06c2670d",
+      "extraction_guards_sha256": "2ab9947d00ba6aecad74c7152b7853a79a6385182986ba5881c3f6012f834e26"
+    }
+  ],
+  "scope": "Tag source, original inputs, source hashes and complete result union verified"
+}

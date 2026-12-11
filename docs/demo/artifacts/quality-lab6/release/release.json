@@ -1,0 +1,8 @@
+{
+  "tag": "v1.1.1-demo-quality",
+  "commit": "c8bed111876b1b780eb79c20dae3738e2b96def8",
+  "exit_code": 0,
+  "command": "python -m tests.evals.release_pack",
+  "workflow_url": "https://github.com/vstu-sii/sova-so-skakalkoy-zmct/actions/runs/48719866437",
+  "scope": "Full golden and critical tests from the immutable tag"
+}
