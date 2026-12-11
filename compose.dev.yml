@@ -120,7 +120,16 @@ services:
       - "${VK_PUBLISHER_PORT:-8003}:8000"
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://event_platform:changeme@db:5432/event_platform}
-      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:8010}
+      PUBLIC_SITE_URL: "https://tanya-lab.88-87-92-145.sslip.io/"
+      # --- LLM для генерации описания поста ---
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:1.5b}
+      VK_LLM_ENABLED: ${VK_LLM_ENABLED:-1}
+      LLM_CONNECT_TIMEOUT: ${LLM_CONNECT_TIMEOUT:-5.0}
+      LLM_READ_TIMEOUT: ${LLM_READ_TIMEOUT:-60.0}
+      LLM_OVERALL_TIMEOUT: ${LLM_OVERALL_TIMEOUT:-70.0}
+      LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-1}
+      JWT_SECRET: ${JWT_SECRET}
     env_file:
       - path: .env
         required: false

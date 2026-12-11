@@ -1,7 +1,10 @@
 from publication_guard import authorize
 from datetime import datetime, timezone
+import asyncio
+import json
 import logging
 import os
+import re
 import time
 import uuid
 
@@ -22,12 +25,22 @@ DATABASE_URL = os.getenv(
     "DATABASE_URL",
     "postgresql://event_platform:changeme@db:5432/event_platform",
 )
-PUBLIC_SITE_URL = os.getenv("PUBLIC_SITE_URL", "http://localhost:8010").rstrip("/")
+PUBLIC_SITE_URL = os.getenv(
+    "PUBLIC_SITE_URL", "http://localhost:8010").rstrip("/")
 VK_API_VERSION = os.getenv("VK_API_VERSION", "5.199")
 VK_TIMEOUT = float(os.getenv("VK_TIMEOUT", "20.0"))
 VK_MAX_RETRIES = int(os.getenv("VK_MAX_RETRIES", "1"))
 
-connect_args = {"connect_timeout": 5} if DATABASE_URL.startswith("postgresql") else {}
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://ollama:11434").rstrip("/")
+LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:1.5b")
+LLM_CONNECT_TIMEOUT = float(os.getenv("LLM_CONNECT_TIMEOUT", "5.0"))
+LLM_READ_TIMEOUT = float(os.getenv("LLM_READ_TIMEOUT", "60.0"))
+LLM_OVERALL_TIMEOUT = float(os.getenv("LLM_OVERALL_TIMEOUT", "70.0"))
+LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "1"))
+LLM_ENABLED = os.getenv("VK_LLM_ENABLED", "1") == "1"
+
+connect_args = {"connect_timeout": 5} if DATABASE_URL.startswith(
+    "postgresql") else {}
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
@@ -86,19 +99,22 @@ class PublishRequest(BaseModel):
 
 
 def resolve_vk_credentials(event_row: dict) -> tuple[str, str] | None:
-    group_id = (event_row.get("vk_group_id") or os.getenv("VK_GROUP_ID", "")).strip()
-    token = (event_row.get("vk_access_token") or os.getenv("VK_ACCESS_TOKEN", "")).strip()
+    group_id = (event_row.get("vk_group_id")
+                or os.getenv("VK_GROUP_ID", "")).strip()
+    token = (event_row.get("vk_access_token")
+             or os.getenv("VK_ACCESS_TOKEN", "")).strip()
     if not (group_id and token):
         return None
     clean_group_id = group_id.lstrip("-")
     return clean_group_id, token
 
 
-def format_vk_post(event: dict) -> str:
+def _build_header(event: dict) -> list[str]:
     lines = [f"🔥 {event['title']}"]
     if event.get("date"):
         dt = event["date"]
-        formatted_dt = dt.strftime("%d.%m.%Y в %H:%M") if hasattr(dt, "strftime") else str(dt)
+        formatted_dt = dt.strftime("%d.%m.%Y в %H:%M") if hasattr(
+            dt, "strftime") else str(dt)
         lines.append(f"📅 Когда: {formatted_dt}")
     location = event.get("location_resolved") or event.get("location_raw")
     if location:
@@ -114,15 +130,130 @@ def format_vk_post(event: dict) -> str:
             else f"{int(price_val) if price_val.is_integer() else price_val} ₽"
         )
         lines.append(f"💳 Стоимость: {price_str}")
-    description = event.get("description") or event.get("raw_text")
-    if description:
-        lines.append("")
-        lines.append(description.strip())
+    return lines
+
+
+def _build_footer(event: dict) -> list[str]:
+    lines: list[str] = []
     if event.get("expert_name"):
-        lines.append("")
         lines.append(f"Ведущий: {event['expert_name']}")
     lines.append(f"👉 Записаться: {PUBLIC_SITE_URL}/event/{event['id']}")
+    return lines
+
+
+def format_vk_post(event: dict, description: str | None = None) -> str:
+    lines = _build_header(event)
+
+    body = (description or "").strip()
+    if not body:
+        body = (event.get("description")
+                or event.get("raw_text") or "").strip()
+
+    if body:
+        lines.append("")
+        lines.append(body)
+
+    footer = _build_footer(event)
+    if footer:
+        lines.append("")
+        lines.extend(footer)
     return "\n".join(lines)
+
+
+LLM_SYSTEM_PROMPT = (
+    "Ты — SMM-редактор. На вход даёшь JSON с данными мероприятия. "
+    "Сгенерируй ТОЛЬКО текст описания поста для ВК: 2–4 коротких абзаца, "
+    "живой дружелюбный тон, без эмодзи, без markdown, без заголовков, "
+    "без дат, цен, адресов и ссылок (их добавит система). "
+    "Не выдумывай факты, которых нет во входных данных. "
+    "Пиши по-русски. Верни только текст описания."
+)
+
+_FORBIDDEN_IN_LLM_BODY = re.compile(r"https?://|₽|\bруб\b", re.IGNORECASE)
+
+llm_lock = asyncio.Lock()
+
+
+def _llm_input(event: dict) -> dict:
+    return {
+        "title": event.get("title"),
+        "description": (event.get("description") or event.get("raw_text") or "")[:1200],
+        "is_online": bool(event.get("is_online")),
+        "expert_name": event.get("expert_name"),
+    }
+
+
+async def _generate_description_with_llm(event: dict) -> str | None:
+    if not LLM_ENABLED:
+        return None
+
+    payload = {
+        "model": LLM_MODEL,
+        "stream": False,
+        "options": {"temperature": 0.7, "num_predict": 300},
+        "messages": [
+            {"role": "system", "content": LLM_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": json.dumps(_llm_input(event), ensure_ascii=False),
+            },
+        ],
+    }
+
+    try:
+        async with asyncio.timeout(LLM_OVERALL_TIMEOUT):
+            async with llm_lock:
+                last_exc: Exception | None = None
+                for attempt in range(LLM_MAX_RETRIES + 1):
+                    try:
+                        async with httpx.AsyncClient(
+                            timeout=httpx.Timeout(
+                                LLM_READ_TIMEOUT, connect=LLM_CONNECT_TIMEOUT),
+                            trust_env=False,
+                        ) as client:
+                            resp = await client.post(f"{OLLAMA_URL}/api/chat", json=payload)
+                            resp.raise_for_status()
+                            envelope = resp.json()
+                        if envelope.get("done") is not True or envelope.get("done_reason") != "stop":
+                            raise ValueError("incomplete llm response")
+                        content = envelope["message"]["content"]
+                        if not isinstance(content, str):
+                            raise ValueError("non-string llm content")
+                        text = content.strip()
+                        if len(text) < 20:
+                            raise ValueError("llm returned too short text")
+                        if _FORBIDDEN_IN_LLM_BODY.search(text):
+                            raise ValueError(
+                                "llm inserted forbidden static elements")
+                        return text
+                    except (
+                        httpx.ConnectError,
+                        httpx.ReadTimeout,
+                        httpx.RemoteProtocolError,
+                        httpx.HTTPStatusError,
+                        ValueError,
+                        KeyError,
+                        TypeError,
+                    ) as exc:
+                        last_exc = exc
+                        is_retryable = (
+                            not isinstance(exc, httpx.HTTPStatusError)
+                            or exc.response.status_code >= 500
+                        )
+                        if attempt < LLM_MAX_RETRIES and is_retryable:
+                            logger.warning(
+                                "vk_llm_retry attempt=%s error=%s",
+                                attempt + 1,
+                                type(exc).__name__,
+                            )
+                            await asyncio.sleep(0.5 * (attempt + 1))
+                            continue
+                        raise
+                if last_exc is not None:
+                    raise last_exc
+    except Exception as exc:
+        logger.warning("vk_llm_fallback error=%s", type(exc).__name__)
+        return None
 
 
 def publish_to_vk_api(group_id: str, access_token: str, message: str) -> str:
@@ -146,9 +277,11 @@ def publish_to_vk_api(group_id: str, access_token: str, message: str) -> str:
             break
         except (httpx.ConnectError, httpx.ReadTimeout, httpx.RemoteProtocolError, httpx.HTTPStatusError) as exc:
             last_exc = exc
-            is_retryable = not isinstance(exc, httpx.HTTPStatusError) or exc.response.status_code >= 500
+            is_retryable = not isinstance(
+                exc, httpx.HTTPStatusError) or exc.response.status_code >= 500
             if attempt < VK_MAX_RETRIES and is_retryable:
-                logger.warning("vk_api_retry attempt=%s error=%s", attempt + 1, type(exc).__name__)
+                logger.warning("vk_api_retry attempt=%s error=%s",
+                               attempt + 1, type(exc).__name__)
                 time.sleep(0.5 * (attempt + 1))
                 continue
             raise
@@ -166,12 +299,24 @@ def publish_to_vk_api(group_id: str, access_token: str, message: str) -> str:
 
 
 @app.post("/publish")
-def publish(req: PublishRequest, request: Request, db: Session = Depends(get_db)) -> dict:
-    authorize(req.event_id, req.approved, request.headers.get("Authorization", ""), db)
+async def publish(req: PublishRequest, request: Request, db: Session = Depends(get_db)) -> dict:
+    auth_header = request.headers.get("Authorization", "")
+    logger.info(
+        "publish_auth_debug event_id=%s approved=%s auth_present=%s auth_prefix=%r auth_len=%d origin=%r",
+        req.event_id,
+        req.approved,
+        bool(auth_header),
+        auth_header[:12],
+        len(auth_header),
+        request.headers.get("Origin", ""),
+    )
+    authorize(req.event_id, req.approved,
+              request.headers.get("Authorization", ""), db)
     try:
         event_uuid = uuid.UUID(req.event_id)
     except (ValueError, TypeError) as exc:
-        raise HTTPException(status_code=404, detail="Некорректный event_id") from exc
+        raise HTTPException(
+            status_code=404, detail="Некорректный event_id") from exc
 
     row = db.execute(
         text(
@@ -194,7 +339,12 @@ def publish(req: PublishRequest, request: Request, db: Session = Depends(get_db)
         raise HTTPException(status_code=404, detail="Мероприятие не найдено")
 
     event = dict(row)
-    post_text = format_vk_post(event)
+
+    llm_description = await _generate_description_with_llm(event)
+    text_source = "llm" if llm_description else "template"
+
+    post_text = format_vk_post(event, description=llm_description)
+
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     pub_id = uuid.uuid4()
     creds = resolve_vk_credentials(event)
@@ -207,24 +357,29 @@ def publish(req: PublishRequest, request: Request, db: Session = Depends(get_db)
     if creds is not None:
         group_id, access_token = creds
         try:
-            external_url = publish_to_vk_api(group_id, access_token, post_text)
-            logger.info("[VK-PUBLISHER API] Published event_id=%s url=%s", event_uuid, external_url)
+            external_url = await asyncio.to_thread(
+                publish_to_vk_api, group_id, access_token, post_text
+            )
+            logger.info(
+                "[VK-PUBLISHER API] Published event_id=%s url=%s text_source=%s",
+                event_uuid, external_url, text_source,
+            )
         except Exception as exc:
             pub_status = "failed"
             error_message = str(exc)
-            logger.exception("[VK-PUBLISHER API] Publish failed for event_id=%s", event_uuid)
+            logger.exception(
+                "[VK-PUBLISHER API] Publish failed for event_id=%s", event_uuid)
     else:
         external_url = f"https://vk.com/wall-mock_{str(event_uuid)[:8]}_{str(pub_id)[:6]}"
         logger.info(
             "\n========== [VK-PUBLISHER MOCK POST] ==========\n"
             "Event ID: %s\n"
             "URL: %s\n"
+            "Text source: %s\n"
             "----------------------------------------------\n"
             "%s\n"
             "==============================================",
-            event_uuid,
-            external_url,
-            post_text,
+            event_uuid, external_url, text_source, post_text,
         )
 
     try:
@@ -258,8 +413,10 @@ def publish(req: PublishRequest, request: Request, db: Session = Depends(get_db)
         db.commit()
     except Exception as exc:
         db.rollback()
-        logger.exception("Failed to save VK publication for event_id=%s", event_uuid)
-        raise HTTPException(status_code=503, detail="Не удалось сохранить статус публикации") from exc
+        logger.exception(
+            "Failed to save VK publication for event_id=%s", event_uuid)
+        raise HTTPException(
+            status_code=503, detail="Не удалось сохранить статус публикации") from exc
 
     if pub_status == "failed":
         raise HTTPException(
@@ -270,6 +427,7 @@ def publish(req: PublishRequest, request: Request, db: Session = Depends(get_db)
     return {
         "status": "published",
         "mode": mode,
+        "text_source": text_source,
         "publication_id": str(pub_id),
         "event_id": str(event_uuid),
         "channel": "vk",
@@ -298,6 +456,7 @@ def ready():
     except Exception:
         return JSONResponse(
             status_code=503,
-            content={"status": "degraded", "service": "vk-publisher", "db": "unavailable"},
+            content={"status": "degraded",
+                     "service": "vk-publisher", "db": "unavailable"},
             headers={"Retry-After": "5"},
         )
