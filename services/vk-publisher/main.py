@@ -96,9 +96,12 @@ async def sqlalchemy_exception_handler(_request: Request, exc: SQLAlchemyError):
 class PublishRequest(BaseModel):
     event_id: str
     approved: bool = Field(default=False, strict=True)
+    request_id: uuid.UUID | None = None
 
 
 def resolve_vk_credentials(event_row: dict) -> tuple[str, str] | None:
+    if os.getenv("VK_DRY_RUN", "0") == "1":
+        return None
     group_id = (event_row.get("vk_group_id")
                 or os.getenv("VK_GROUP_ID", "")).strip()
     token = (event_row.get("vk_access_token")
@@ -256,190 +259,128 @@ async def _generate_description_with_llm(event: dict) -> str | None:
         return None
 
 
+class VKRejected(RuntimeError):
+    """VK explicitly rejected the request; this differs from an unknown outcome."""
+
+
 def publish_to_vk_api(group_id: str, access_token: str, message: str) -> str:
-    last_exc: Exception | None = None
-    payload = None
-    for attempt in range(VK_MAX_RETRIES + 1):
-        try:
-            response = httpx.post(
-                "https://api.vk.com/method/wall.post",
-                data={
-                    "owner_id": f"-{group_id}",
-                    "from_group": 1,
-                    "message": message,
-                    "access_token": access_token,
-                    "v": VK_API_VERSION,
-                },
-                timeout=httpx.Timeout(VK_TIMEOUT, connect=5.0),
-            )
-            response.raise_for_status()
-            payload = response.json()
-            break
-        except (httpx.ConnectError, httpx.ReadTimeout, httpx.RemoteProtocolError, httpx.HTTPStatusError) as exc:
-            last_exc = exc
-            is_retryable = not isinstance(
-                exc, httpx.HTTPStatusError) or exc.response.status_code >= 500
-            if attempt < VK_MAX_RETRIES and is_retryable:
-                logger.warning("vk_api_retry attempt=%s error=%s",
-                               attempt + 1, type(exc).__name__)
-                time.sleep(0.5 * (attempt + 1))
-                continue
-            raise
-    if payload is None and last_exc is not None:
-        raise last_exc
+    # Never blindly retry wall.post after a read timeout: the post may exist.
+    response = httpx.post(
+        "https://api.vk.com/method/wall.post",
+        data={"owner_id": f"-{group_id}", "from_group": 1, "message": message,
+              "access_token": access_token, "v": VK_API_VERSION},
+        timeout=httpx.Timeout(VK_TIMEOUT, connect=5.0),
+    )
+    response.raise_for_status()
+    payload = response.json()
     if "error" in payload:
-        err = payload["error"]
-        code = err.get("error_code", "?")
-        msg = err.get("error_msg", "Неизвестная ошибка VK API")
-        raise RuntimeError(f"VK API error {code}: {msg}")
+        error = payload["error"]
+        raise VKRejected(f"VK API error {error.get('error_code', '?')}: {error.get('error_msg', 'Request rejected')}")
     post_id = payload.get("response", {}).get("post_id")
     if not post_id:
-        raise RuntimeError("VK API не вернул post_id")
+        raise RuntimeError("VK API не вернул post_id: результат требует проверки")
     return f"https://vk.com/wall-{group_id}_{post_id}"
+
+
+def operation_id(event_id, request_id):
+    return uuid.uuid5(uuid.NAMESPACE_URL, f"event-platform:vk:{event_id}:{request_id}")
+
+
+def publication_result(row, event_id, request_id):
+    status = row["status"]
+    url = row.get("external_url")
+    messages = {
+        "processing": "Публикация выполняется. Проверяем результат, не отправляя пост повторно.",
+        "published": ("Тестовый режим: пост сформирован, реальный ВК не вызывался." if url and "wall-mock_" in url else f"Пост опубликован в ВК: {url}" if url else "Пост опубликован в ВК"),
+        "failed": "ВК отклонил публикацию. Проверьте подключение сообщества и права токена.",
+        "unknown": "ВК не подтвердил результат. Проверьте стену сообщества перед повторной публикацией.",
+    }
+    at = row.get("published_at")
+    return {"status": status, "publication_id": str(row["id"]), "event_id": str(event_id),
+            "request_id": str(request_id), "channel": "vk", "external_url": url,
+            "published_at": at.isoformat() if hasattr(at, "isoformat") else at,
+            "message": messages.get(status, "Статус публикации требует проверки")}
+
+
+def find_operation(db, pub_id):
+    return db.execute(text("SELECT id, status, external_url, published_at FROM publications WHERE id = :id AND channel = 'vk'"),
+                      {"id": str(pub_id)}).mappings().first()
+
+
+@app.get("/publications/{event_id}/{request_id}")
+def publication_status(event_id: str, request_id: uuid.UUID, request: Request, db: Session = Depends(get_db)):
+    # Read-only status still requires a valid JWT and event ownership.
+    authorize(event_id, True, request.headers.get("Authorization", ""), db)
+    row = find_operation(db, operation_id(uuid.UUID(event_id), request_id))
+    if row is None:
+        raise HTTPException(404, "Операция публикации не найдена")
+    return JSONResponse(publication_result(row, event_id, request_id), headers={"Cache-Control": "no-store"})
 
 
 @app.post("/publish")
 async def publish(req: PublishRequest, request: Request, db: Session = Depends(get_db)) -> dict:
-    auth_header = request.headers.get("Authorization", "")
-    logger.info(
-        "publish_auth_debug event_id=%s approved=%s auth_present=%s auth_prefix=%r auth_len=%d origin=%r",
-        req.event_id,
-        req.approved,
-        bool(auth_header),
-        auth_header[:12],
-        len(auth_header),
-        request.headers.get("Origin", ""),
-    )
-    authorize(req.event_id, req.approved,
-              request.headers.get("Authorization", ""), db)
-    try:
-        event_uuid = uuid.UUID(req.event_id)
-    except (ValueError, TypeError) as exc:
-        raise HTTPException(
-            status_code=404, detail="Некорректный event_id") from exc
-
-    row = db.execute(
-        text(
-            """
-            SELECT e.id, e.title, e.description, e.raw_text, e.date,
-                   e.location_raw, e.location_resolved, e.is_online,
-                   e.price_amount, e.status,
-                   ex.name AS expert_name,
-                   ex.vk_group_id AS vk_group_id,
-                   ex.vk_access_token AS vk_access_token
-            FROM events e
-            LEFT JOIN experts ex ON ex.id = e.expert_id
-            WHERE e.id = :event_id
-            """
-        ),
-        {"event_id": str(event_uuid)},
-    ).mappings().first()
-
+    authorize(req.event_id, req.approved, request.headers.get("Authorization", ""), db)
+    event_uuid = uuid.UUID(req.event_id)
+    request_id = req.request_id or uuid.uuid4()
+    pub_id = operation_id(event_uuid, request_id)
+    # authorize holds the event row lock, serializing concurrent claims of this key.
+    existing = find_operation(db, pub_id)
+    if existing is not None:
+        code = {"published": 200, "processing": 202, "unknown": 409, "failed": 502}.get(existing["status"], 409)
+        return JSONResponse(publication_result(existing, event_uuid, request_id), status_code=code)
+    row = db.execute(text("""
+        SELECT e.id, e.title, e.description, e.raw_text, e.date,
+               e.location_raw, e.location_resolved, e.is_online, e.price_amount, e.status,
+               ex.name AS expert_name, ex.vk_group_id, ex.vk_access_token
+        FROM events e LEFT JOIN experts ex ON ex.id = e.expert_id WHERE e.id = :event_id
+    """), {"event_id": str(event_uuid)}).mappings().first()
     if row is None:
-        raise HTTPException(status_code=404, detail="Мероприятие не найдено")
-
+        raise HTTPException(404, "Мероприятие не найдено")
     event = dict(row)
-
-    llm_description = await _generate_description_with_llm(event)
-    text_source = "llm" if llm_description else "template"
-
-    post_text = format_vk_post(event, description=llm_description)
-
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    pub_id = uuid.uuid4()
-    creds = resolve_vk_credentials(event)
-
-    mode = "vk_api" if creds else "mock"
-    external_url: str | None = None
-    error_message: str | None = None
-    pub_status = "published"
-
-    if creds is not None:
-        group_id, access_token = creds
+    db.execute(text("""INSERT INTO publications (id, event_id, channel, status)
+        VALUES (:id, :event_id, 'vk', 'processing')"""), {"id": str(pub_id), "event_id": str(event_uuid)})
+    db.commit()  # Durable operation BEFORE LLM/VK; release the event lock while waiting.
+    description = await _generate_description_with_llm(event)
+    text_source = "llm" if description else "template"
+    post_text = format_vk_post(event, description=description)
+    credentials = resolve_vk_credentials(event)
+    mode = "vk_api" if credentials else "mock"
+    url, error, status = None, None, "published"
+    if credentials:
         try:
-            external_url = await asyncio.to_thread(
-                publish_to_vk_api, group_id, access_token, post_text
-            )
-            logger.info(
-                "[VK-PUBLISHER API] Published event_id=%s url=%s text_source=%s",
-                event_uuid, external_url, text_source,
-            )
+            url = await asyncio.to_thread(publish_to_vk_api, *credentials, post_text)
+        except VKRejected as exc:
+            status, error = "failed", str(exc)
         except Exception as exc:
-            pub_status = "failed"
-            error_message = str(exc)
-            logger.exception(
-                "[VK-PUBLISHER API] Publish failed for event_id=%s", event_uuid)
+            status, error = "unknown", type(exc).__name__
+            logger.warning("vk_result_unknown event_id=%s operation_id=%s error=%s", event_uuid, pub_id, error)
     else:
-        external_url = f"https://vk.com/wall-mock_{str(event_uuid)[:8]}_{str(pub_id)[:6]}"
-        logger.info(
-            "\n========== [VK-PUBLISHER MOCK POST] ==========\n"
-            "Event ID: %s\n"
-            "URL: %s\n"
-            "Text source: %s\n"
-            "----------------------------------------------\n"
-            "%s\n"
-            "==============================================",
-            event_uuid, external_url, text_source, post_text,
-        )
-
+        url = f"https://vk.com/wall-mock_{str(event_uuid)[:8]}_{str(pub_id)[:6]}"
+        logger.info("vk_mock event_id=%s operation_id=%s text_source=%s", event_uuid, pub_id, text_source)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    stored = {"id": pub_id, "status": status, "external_url": url,
+              "published_at": now if status == "published" else None}
+    result = publication_result(stored, event_uuid, request_id)
+    result.update(mode=mode, text_source=text_source, post_text=post_text, persisted=True)
     try:
-        db.execute(
-            text(
-                """
-                INSERT INTO publications (id, event_id, channel, status, external_url, error_message, published_at)
-                VALUES (:id, :event_id, 'vk', :status, :external_url, :error_message, :published_at)
-                """
-            ),
-            {
-                "id": str(pub_id),
-                "event_id": str(event_uuid),
-                "status": pub_status,
-                "external_url": external_url,
-                "error_message": error_message,
-                "published_at": now,
-            },
-        )
-        if pub_status == "published":
-            db.execute(
-                text(
-                    """
-                    UPDATE events
-                    SET status = 'published', updated_at = :updated_at
-                    WHERE id = :event_id
-                    """
-                ),
-                {"updated_at": now, "event_id": str(event_uuid)},
-            )
+        db.execute(text("""UPDATE publications SET status=:status, external_url=:url,
+            error_message=:error, published_at=:at WHERE id=:id"""),
+            {"status": status, "url": url, "error": error, "at": stored["published_at"], "id": str(pub_id)})
+        if status == "published":
+            db.execute(text("UPDATE events SET status='published', updated_at=:at WHERE id=:id"),
+                       {"at": now, "id": str(event_uuid)})
         db.commit()
-    except Exception as exc:
+    except SQLAlchemyError:
         db.rollback()
-        logger.exception(
-            "Failed to save VK publication for event_id=%s", event_uuid)
-        raise HTTPException(
-            status_code=503, detail="Не удалось сохранить статус публикации") from exc
-
-    if pub_status == "failed":
-        raise HTTPException(
-            status_code=502,
-            detail=f"Не удалось опубликовать пост в ВК: {error_message}",
-        )
-
-    return {
-        "status": "published",
-        "mode": mode,
-        "text_source": text_source,
-        "publication_id": str(pub_id),
-        "event_id": str(event_uuid),
-        "channel": "vk",
-        "external_url": external_url,
-        "published_at": now.isoformat(),
-        "post_text": post_text,
-        "message": (
-            f"Пост опубликован в ВК: {external_url}"
-            if mode == "vk_api"
-            else "Пост опубликован в ВК (тестовый режим — подключите сообщество в Кабинете)"
-        ),
-    }
+        logger.exception("vk_status_save_failed event_id=%s operation_id=%s", event_uuid, pub_id)
+        if status == "published":
+            # The external effect is known. Do not turn a successful post into a false failure.
+            result.update(persisted=False, message=f"Пост опубликован: {url}. Статус в кабинете не сохранён; не публикуйте повторно.")
+            return result
+        raise HTTPException(503, "Статус операции не сохранён. Проверьте ВК перед повтором.") from None
+    if status != "published":
+        return JSONResponse(result, status_code=409 if status == "unknown" else 502)
+    return result
 
 
 @app.get("/health")
