@@ -231,6 +231,9 @@ event-platform/
 - [docs/acceptance.md](docs/acceptance.md) — еженедельные приёмки инкрементов по DoD и итоговая приёмка продукта (лаба 5)
 - [docs/north-star.md](docs/north-star.md) — замер North Star: факт против цели (лаба 5)
 - [docs/demo-narrative.md](docs/demo-narrative.md) — нарратив и черновик слайдов Demo Day
+- [docs/demo/presentation.pdf](docs/demo/presentation.pdf) — презентация Demo Day
+- [docs/demo/scenario.md](docs/demo/scenario.md) — сценарий демо: тайминг, реплики, путь по UC, Q&A, протоколы прогонов
+- [docs/demo/video-link.md](docs/demo/video-link.md) — видео-демо с прода
 - [docs/iteration-notes.md](docs/iteration-notes.md) — итоги прототипирования (лаба 3)
 - [docs/product/roadmap.md](docs/product/roadmap.md) — роадмап и не-скоуп
 
