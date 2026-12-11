@@ -65,7 +65,7 @@ class ApiTest(unittest.TestCase):
              patch.object(main, "tokens_to_owner", {"a-demo": "a", "b-demo": "b"}), \
              patch.object(main.httpx, "AsyncClient", side_effect=lambda **kw: real_client(transport=transport, **kw)), \
              TestClient(main.app) as client:
-            body = {"raw_text": "Синтетический анонс"}
+            body = {"raw_text": "Встреча. Бесплатно."}
             self.assertEqual(client.post("/extract", json=body, headers={"X-User-Id": "a"}).status_code, 401)
             headers = {"Authorization": "Bearer a-demo"}
             first = client.post("/extract", json=body, headers=headers)
