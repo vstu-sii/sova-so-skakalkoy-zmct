@@ -1,4 +1,5 @@
 from llm_logic import LLMFields, payload as build_extraction_payload, finalize as finalize_extraction
+from demo_safety import input_violation, output_violation, confirmation_violation, canonicalize_explicit_location
 import asyncio
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -15,6 +16,7 @@ import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from opentelemetry.trace import SpanKind, Status, StatusCode
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -74,7 +76,14 @@ async def sqlalchemy_exception_handler(_request: Request, exc: SQLAlchemyError):
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
 
 
+@app.exception_handler(RequestValidationError)
+async def input_contract_error(_request: Request, _exc: RequestValidationError):
+    log_event("request_validation_failed", reason="input_schema")
+    return JSONResponse(status_code=422, content={"detail": "Входные данные не соответствуют контракту. Проверьте поля формы."})
+
+
 class ExtractRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     raw_text: str
 
 
@@ -161,6 +170,7 @@ class AuthResponse(BaseModel):
 
 
 class EventCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     title: str = Field(min_length=1, max_length=255)
     date: str | None = None
     location: str | None = Field(default=None, max_length=500)
@@ -710,6 +720,12 @@ async def extract(
     if len(text) > 1500:
         raise HTTPException(
             status_code=422, detail="Для этого прототипа допустимо до 1500 символов")
+    reason = input_violation(text)
+    if reason:
+        LIMITS.labels("denied", "safety_input").inc()
+        log_event("ai_input_quarantined", reason=reason)
+        raise HTTPException(422, "В тексте обнаружены управляющие инструкции или конфликтующие данные. Уточните анонс.",
+                            headers={"X-AI-Safety": "input-quarantined"})
     request_id = getattr(request.state, "request_id", str(uuid.uuid4()))
     reservation, reason = budget.reserve(owner, RESERVED_TOKENS)
     if reservation is None:
@@ -727,6 +743,13 @@ async def extract(
         LIMITS.labels("degraded", reason).inc()
         log_event("budget_degraded", reason=reason, request_id=request_id, model=MODELS["economy"])
     parsed = await extract_with_llm(text, reservation)
+    parsed = canonicalize_explicit_location(parsed, text)
+    reason = output_violation(parsed, text)
+    if reason:
+        LIMITS.labels("denied", "safety_output").inc()
+        log_event("ai_output_quarantined", reason=reason)
+        raise HTTPException(422, "Ответ модели требует ручной проверки. Уточните исходные данные.",
+                            headers={"X-AI-Safety": "output-quarantined"})
     response.headers["X-Model-Tier"] = reservation.tier
     source = extraction_source.get()
     response.headers["X-Extraction-Source"] = source
@@ -743,6 +766,12 @@ def create_event(
     expert: Expert = Depends(get_current_expert),
     db: Session = Depends(get_db),
 ) -> EventOut:
+    reason = confirmation_violation([req.title, req.location, req.description, req.raw_text])
+    if reason:
+        LIMITS.labels("denied", "safety_confirmation").inc()
+        log_event("event_confirmation_quarantined", reason=reason)
+        raise HTTPException(422, "Данные мероприятия содержат недопустимые инструкции, ссылки или разметку.",
+                            headers={"X-AI-Safety": "confirmation-quarantined"})
     title = req.title.strip()
     if not title:
         raise HTTPException(status_code=422, detail="Название мероприятия не может быть пустым")

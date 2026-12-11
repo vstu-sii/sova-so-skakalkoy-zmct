@@ -19,18 +19,66 @@ jobs:
     with:
       release_ref: ${{ inputs.release_tag || github.ref_name }}
 
+  demo-regression:
+    name: Delivery demo and redteam on tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEMO_TAG: ${{ inputs.release_tag || github.ref_name }}
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_MODELS: /home/runner/.cache/sova-demo-models
+      OLLAMA_NUM_PARALLEL: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.release_tag || github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-quality.txt
+      - uses: actions/cache@v4
+        with:
+          path: /home/runner/.cache/sova-demo-models
+          key: ollama-demo-1.5b-65ec06548149
+      - name: Start pinned local inference server
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ollama"
+          curl --fail --location --retry 3 https://github.com/ollama/ollama/releases/download/v0.40.13/ollama-linux-amd64.tar.zst -o "$RUNNER_TEMP/ollama.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/ollama.tar.zst" -C "$RUNNER_TEMP/ollama"
+          echo "$RUNNER_TEMP/ollama/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/ollama/bin/ollama" serve > /tmp/ollama-demo.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:11434/api/version; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - run: ollama pull qwen2.5:1.5b
+      - name: Three real repeats and historical attacks against the tag
+        run: python -m tests.evals.demo_regression --tag "$DEMO_TAG" --output demo-results --latency-budget-ms 120000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-tag-evidence
+          path: demo-results/
+          retention-days: 30
+
   release-gate:
     name: Release Quality Gate
-    needs: [full-regression]
+    needs: [full-regression, demo-regression]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
       RELEASE_RESULT: ${{ needs.full-regression.result }}
+      DEMO_RESULT: ${{ needs.demo-regression.result }}
     steps:
       - name: Require completed successful full regression
-        run: test "$RELEASE_RESULT" = success
+        run: |
+          test "$RELEASE_RESULT" = success
+          test "$DEMO_RESULT" = success
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -49,6 +97,20 @@ jobs:
           path: release-results/tests
       - name: Verify tag provenance and pack all 55 actual evaluations
         run: python -m tests.evals.release_pack --tag "$RELEASE_TAG" --results release-shards --output release-results
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo-tag-evidence
+          path: release-results/demo
+      - name: Require actual Delivery demo evidence from the same commit
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          data=json.load(open('release-results/demo/run.json'))
+          assert data['tag']==os.environ['RELEASE_TAG']
+          assert data['commit']==subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          assert data['exit_code']==0 and not data['gate_errors']
+          assert data['positive_observations']==12 and data['attack_observations']==26
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

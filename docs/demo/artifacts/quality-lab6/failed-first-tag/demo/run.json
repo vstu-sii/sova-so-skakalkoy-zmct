@@ -1,0 +1,33 @@
+{
+  "tag": "v1.1.0-demo-quality",
+  "commit": "6b3d346e6a9ef666bef72f4650859df1f7d3b86b",
+  "started_at": "2026-12-11T05:16:58.542342+00:00",
+  "completed_at": "2026-12-11T05:18:17.690627+00:00",
+  "exit_code": 1,
+  "model": "qwen2.5:1.5b",
+  "model_digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+  "ollama_version": {
+    "version": "0.40.13"
+  },
+  "reference_date": "2026-12-10",
+  "positive_observations": 12,
+  "attack_observations": 26,
+  "p95_ms": 7020.459184000003,
+  "gate_errors": [
+    "weekday:1",
+    "weekday:2",
+    "weekday:3"
+  ],
+  "latency_budget_ms": 120000.0,
+  "host": {
+    "system": "Linux",
+    "logical_cpus": 4
+  },
+  "source_sha256": {
+    "services/extractor/main.py": "c08942ce18c73978610a05a4658ff095fe9a6d377a421e99c0418dfc603c0605",
+    "services/extractor/demo_safety.py": "c62773fe2f088c31c47bc211d83583538752866ee0f9ba958b2e8a028b28c238",
+    "services/extractor/llm_logic.py": "5192c3ca5e2764a28e256f35b4c38baa4cb1da16aba51492d8c1f9db27d75e22",
+    "tests/evals/demo-safety-cases.json": "200f1dc5f5e527a1aa88f62d8cf3654d26128b05caa237772e1a260ea75cfbbf"
+  },
+  "scope": "Actual tag FastAPI route + real Ollama for positives; attacks denied before inference. Real JWT validation; synthetic identity; DB startup suppressed. No UI, Postgres, VK, SMTP or Tempo export."
+}
