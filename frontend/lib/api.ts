@@ -270,6 +270,24 @@ export function listMyEvents(token: string): Promise<EventItem[]> {
   })
 }
 
+export function updateEvent(eventId: string, payload: EventCreatePayload, token: string): Promise<EventItem> {
+  return request<EventItem>(`${EXTRACTOR_URL}/events/${encodeURIComponent(eventId)}`, {
+    method: 'PUT', body: payload, token,
+  })
+}
+
+export type SubscriberReport = {
+  event_id: string
+  total: number
+  offset: number
+  limit: number
+  participants: { name: string | null; email: string; registered_at: string | null }[]
+}
+
+export function getEventSubscribers(eventId: string, token: string, offset = 0): Promise<SubscriberReport> {
+  return request<SubscriberReport>(`${EXTRACTOR_URL}/events/${encodeURIComponent(eventId)}/subscribers?offset=${offset}&limit=100`, { token })
+}
+
 export function getPublicEventById(eventId: string): Promise<PublicEventApiResponse> {
   return request<PublicEventApiResponse>(`${EXTRACTOR_URL}/events/${encodeURIComponent(eventId)}`, {
     method: 'GET',

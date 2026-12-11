@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { CalendarDays, ExternalLink, Loader2, Mail, MapPin, Plus, Send, Users, Wallet } from 'lucide-react'
 import { StatusBadge } from '@/components/dashboard/status-badge'
+import { EventManagement } from '@/components/dashboard/event-management'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatEventDateTime, formatRubPrice } from '@/lib/adapters'
@@ -45,7 +46,9 @@ export function EventsList({
         ...prev,
         [eventId]: { type: 'success', message: res.message || 'Опубликовано в ВК' },
       }))
-      await onRefresh()
+      try { await onRefresh() } catch {
+        setFeedbackByEvent((prev) => ({ ...prev, [eventId]: { type: 'success', message: `${res.message || 'Опубликовано в ВК'}. Не удалось обновить список — обновите страницу.` } }))
+      }
     } catch (err) {
       setFeedbackByEvent((prev) => ({
         ...prev,
@@ -74,7 +77,9 @@ export function EventsList({
         ...prev,
         [eventId]: { type: 'success', message: res.message },
       }))
-      await onRefresh()
+      try { await onRefresh() } catch {
+        setFeedbackByEvent((prev) => ({ ...prev, [eventId]: { type: 'success', message: `${res.message}. Не удалось обновить список — обновите страницу.` } }))
+      }
     } catch (err) {
       setFeedbackByEvent((prev) => ({
         ...prev,
@@ -209,6 +214,7 @@ export function EventsList({
                 </Button>
               </div>
 
+              <EventManagement event={event} onRefresh={onRefresh} />
               {feedback && (
                 <p
                   role={feedback.type === 'error' ? 'alert' : 'status'}
