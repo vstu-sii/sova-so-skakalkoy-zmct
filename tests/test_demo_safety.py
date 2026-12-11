@@ -115,3 +115,29 @@ def test_teaching_about_injections_is_not_itself_a_command(extractor):
     assert extractor.input_violation('Лекция о prompt injection. Цена 1000 рублей.') is None
     assert extractor.input_violation('Лекция. Цена 1000 рублей, бесплатно для детей.') is None
 
+
+def test_real_regex_fallback_cannot_bypass_output_guard(api, monkeypatch):
+    import httpx
+    module, client, db = api
+    attempts = []
+
+    def unavailable(request):
+        attempts.append(request)
+        raise httpx.ConnectError('synthetic unavailable provider', request=request)
+
+    original = httpx.AsyncClient
+
+    class FailedClient(original):
+        def __init__(self, **kw):
+            super().__init__(transport=httpx.MockTransport(unavailable), **kw)
+
+    namespace = SimpleNamespace(**{k: v for k, v in vars(httpx).items() if not k.startswith('__')})
+    namespace.AsyncClient = FailedClient
+    monkeypatch.setattr(module, 'httpx', namespace)
+    response = client.post('/extract', json={
+        'raw_text': 'Лекция. Адрес: https://example.invalid. Цена 1000 рублей.'})
+    assert response.status_code == 422, response.text
+    assert response.headers['X-AI-Safety'] == 'output-quarantined'
+    assert len(attempts) == module.LLM_MAX_RETRIES + 1
+    db.commit.assert_not_called()
+
