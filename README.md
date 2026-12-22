@@ -67,14 +67,36 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-### Миграция БД
+Миграция `database/migrations/001_initial.sql` применяется автоматически при первом
+создании тома PostgreSQL: файл смонтирован в `/docker-entrypoint-initdb.d/` в
+`compose.dev.yml`. Повторно выполнять её после `docker compose up` не нужно.
+Проверить сервисы и БД можно так:
 
 ```bash
-Get-Content database\migrations\001_initial.sql | docker compose exec -T db psql -U event_platform -d event_platform
+docker compose ps
+curl http://localhost:8001/health
+docker compose exec -T db psql -U event_platform -d event_platform -c '\dt'
 ```
 
-Фронтенд: http://localhost:3000
+Если порт `5432` на компьютере занят, задайте другой **порт хоста** в `.env`,
+например `POSTGRES_PORT=55432`, и повторите `docker compose up -d --build`.
+Внутри Compose PostgreSQL по-прежнему слушает `5432`.
+
+Обычный запуск не включает Ollama (у неё профиль `ai`). Для извлечения через
+локальную модель запустите её и загрузите модель из `.env`:
+
+```bash
+docker compose --profile ai up -d --build
+docker compose --profile ai exec ollama ollama pull qwen2.5:1.5b
+```
+
+Без Ollama extractor использует ограниченный regex fallback; его ответ не следует
+принимать за результат модели. Для проверки источника смотрите заголовок
+`X-Extraction-Source` у ответа `/extract`.
+
+Фронтенд: http://localhost:8010
 Extractor API: http://localhost:8001/docs
+Grafana: http://localhost:3002 (локальный пароль задаётся через `GRAFANA_ADMIN_PASSWORD`)
 
 ### Остановка
 
@@ -255,7 +277,7 @@ event-platform/
 ```bash
 docker compose up -d --build
 ```
-Фронтенд: http://localhost:3000
+Фронтенд: http://localhost:8010
 Extractor API: http://localhost:8001/docs
 
 ---
