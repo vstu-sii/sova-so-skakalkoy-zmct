@@ -23,7 +23,7 @@ export function DashboardClient() {
       const data = await listMyEvents(token)
       setEvents(data)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось загрузить мероприятия')
+      setError(`Не удалось обновить список мероприятий: ${err instanceof Error ? err.message : 'сервис недоступен'}. Результаты завершённых операций не изменились.`)
     } finally {
       setIsLoading(false)
     }
@@ -60,18 +60,19 @@ export function DashboardClient() {
 
       <StatsCards events={events} />
 
+      {error && (
+        <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
+          {error}
+        </div>
+      )}
       {isLoading ? (
         <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
           <Loader2 aria-hidden="true" className="size-4 animate-spin" />
           Загружаем мероприятия…
         </div>
-      ) : error ? (
-        <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
-          {error}
-        </div>
-      ) : (
+      ) : !error || events.length > 0 ? (
         <EventsList events={events} onRefresh={loadEvents} />
-      )}
+      ) : null}
     </>
   )
 }

@@ -1,0 +1,7 @@
+{
+  "completed_at": "2026-12-11T10:28:19.926Z",
+  "refresh_status": 500,
+  "publication_success_preserved": true,
+  "event_card_remains_visible": true,
+  "scope": "Local actual UI/API, SQLite adapter, VK_DRY_RUN=1; GET refresh failure injected by Playwright"
+}

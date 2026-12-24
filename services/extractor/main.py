@@ -842,6 +842,76 @@ def get_public_event(event_id: str, db: Session = Depends(get_db)) -> PublicEven
 
 # === Visitor event subscription (Public, no auth required) ===
 
+@app.put("/events/{event_id}", response_model=EventOut)
+def update_event(
+    event_id: str,
+    req: EventCreateRequest,
+    expert: Expert = Depends(get_current_expert),
+    db: Session = Depends(get_db),
+) -> EventOut:
+    event_uuid = parse_uuid(event_id)
+    event = db.query(Event).filter(Event.id == event_uuid, Event.expert_id == expert.id).with_for_update().first()
+    if event is None:
+        raise HTTPException(404, "Мероприятие не найдено")
+    title = req.title.strip()
+    if not title:
+        raise HTTPException(422, "Название мероприятия не может быть пустым")
+    event.title = title
+    event.date = parse_event_datetime(req.date)
+    event.location_raw = req.location.strip() if req.location and req.location.strip() else None
+    event.location_resolved = None
+    event.is_online = req.is_online
+    event.price_amount = req.price
+    event.description = req.description.strip() if req.description else None
+    event.raw_text = req.raw_text.strip() if req.raw_text else None
+    try:
+        db.commit()
+        db.refresh(event)
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(503, "Не удалось сохранить изменения. Повторите позже.") from None
+    count = db.query(func.count(Subscriber.id)).filter(Subscriber.event_id == event.id).scalar() or 0
+    pubs = db.query(Publication).filter(Publication.event_id == event.id).order_by(Publication.created_at.desc()).all()
+    return serialize_event(event, subscribers_count=count, publications=pubs)
+
+
+class SubscriberOut(BaseModel):
+    name: str | None
+    email: str
+    registered_at: str | None
+
+
+class SubscriberReport(BaseModel):
+    event_id: str
+    total: int
+    offset: int
+    limit: int
+    participants: list[SubscriberOut]
+
+
+@app.get("/events/{event_id}/subscribers", response_model=SubscriberReport)
+def event_subscribers(
+    event_id: str,
+    response: Response,
+    offset: int = 0,
+    limit: int = 100,
+    expert: Expert = Depends(get_current_expert),
+    db: Session = Depends(get_db),
+) -> SubscriberReport:
+    if offset < 0 or not 1 <= limit <= 100:
+        raise HTTPException(422, "Допустимы offset ≥ 0 и limit от 1 до 100")
+    event_uuid = parse_uuid(event_id)
+    event = db.query(Event).filter(Event.id == event_uuid, Event.expert_id == expert.id).first()
+    if event is None:
+        raise HTTPException(404, "Мероприятие не найдено")
+    query = db.query(Subscriber).filter(Subscriber.event_id == event.id)
+    total = query.count()
+    rows = query.order_by(Subscriber.registered_at.asc(), Subscriber.id.asc()).offset(offset).limit(limit).all()
+    response.headers["Cache-Control"] = "no-store"
+    return SubscriberReport(event_id=str(event.id), total=total, offset=offset, limit=limit,
+                            participants=[SubscriberOut(name=row.name, email=row.email,
+                                registered_at=row.registered_at.isoformat() if row.registered_at else None) for row in rows])
+
 @app.post("/subscribe", response_model=SubscribeResponse, status_code=201)
 def subscribe(req: SubscribeRequest, db: Session = Depends(get_db)) -> SubscribeResponse:
     event_uuid = parse_uuid(req.event_id, "event_id")

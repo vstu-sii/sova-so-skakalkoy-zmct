@@ -1,0 +1,69 @@
+name: Delivery checks
+
+on:
+  push:
+    branches: [feature/delivery_lab6]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delivery-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api-and-seed:
+    name: Delivery API, faults and PostgreSQL seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: event_platform
+          POSTGRES_PASSWORD: delivery-test-password
+          POSTGRES_DB: event_platform
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U event_platform -d event_platform"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      APP_ENV: test
+      DELIVERY_DISPOSABLE_DB: '1'
+      DEMO_TEST_DATABASE_URL: postgresql://event_platform:delivery-test-password@localhost:5432/event_platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-quality.txt
+      - run: python -m pytest -q --junitxml=delivery-evidence/api-and-seed.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: delivery-api-evidence
+          path: delivery-evidence/
+  frontend:
+    name: Delivery frontend types, recovery and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: node --test tests/publication.test.cjs
+        working-directory: frontend
+      - run: npx tsc --noEmit
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
