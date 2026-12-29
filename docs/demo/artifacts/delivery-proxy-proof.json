@@ -1,0 +1,57 @@
+{
+  "scope": "Actual Next 16.4.6 rewrite vs custom POST route, artificial 35 s LLM delay, actual local FastAPI flow and SQLite adapter. VK_DRY_RUN=1; no VK API calls.",
+  "checks": {
+    "old_rewrite_times_out": true,
+    "old_post_still_persisted": true,
+    "new_route_waits_and_returns_success": true
+  },
+  "rows": [
+    {
+      "path": "_rehearsal/legacy-publish",
+      "status": 500,
+      "latency_ms": 30059.223199998087,
+      "request_id": "0a222942-1bc1-4913-9a16-0a67123ceaa2",
+      "response": "Internal Server Error",
+      "confirmed_status": {
+        "status": "published",
+        "publication_id": "e58a548d-7042-5221-9e23-32d6d3a6e59b",
+        "event_id": "ba2bf900-57f0-4ea0-8044-d7a5e970e54f",
+        "request_id": "0a222942-1bc1-4913-9a16-0a67123ceaa2",
+        "channel": "vk",
+        "external_url": "https://vk.com/wall-mock_ba2bf900_e58a54",
+        "published_at": "2026-12-11T10:25:30.324675",
+        "message": "Тестовый режим: пост сформирован, реальный ВК не вызывался."
+      }
+    },
+    {
+      "path": "publish",
+      "status": 200,
+      "latency_ms": 35104.9531000026,
+      "request_id": "17a7398c-f449-400a-a339-a90f33a17afd",
+      "response": {
+        "status": "published",
+        "publication_id": "e109cb10-c28b-5702-a0aa-6ec0a8e98d65",
+        "event_id": "ba2bf900-57f0-4ea0-8044-d7a5e970e54f",
+        "request_id": "17a7398c-f449-400a-a339-a90f33a17afd",
+        "channel": "vk",
+        "external_url": "https://vk.com/wall-mock_ba2bf900_e109cb",
+        "published_at": "2026-12-11T10:25:30.347968",
+        "message": "Тестовый режим: пост сформирован, реальный ВК не вызывался.",
+        "mode": "mock",
+        "text_source": "llm",
+        "post_text": "🔥 Проверка прокси\n💳 Стоимость: Бесплатно\n\nТестовое описание при искусственной задержке.\n\nВедущий: Демо-эксперт\n👉 Записаться: http://localhost:8010/event/ba2bf900-57f0-4ea0-8044-d7a5e970e54f",
+        "persisted": true
+      },
+      "confirmed_status": {
+        "status": "published",
+        "publication_id": "e109cb10-c28b-5702-a0aa-6ec0a8e98d65",
+        "event_id": "ba2bf900-57f0-4ea0-8044-d7a5e970e54f",
+        "request_id": "17a7398c-f449-400a-a339-a90f33a17afd",
+        "channel": "vk",
+        "external_url": "https://vk.com/wall-mock_ba2bf900_e109cb",
+        "published_at": "2026-12-11T10:25:30.347968",
+        "message": "Тестовый режим: пост сформирован, реальный ВК не вызывался."
+      }
+    }
+  ]
+}

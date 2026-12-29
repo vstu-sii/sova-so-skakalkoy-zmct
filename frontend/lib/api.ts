@@ -94,12 +94,14 @@ export type SubscribeResponse = {
 
 export type PublishVkResponse = {
   status: string
+  request_id?: string
+  persisted?: boolean
   publication_id: string
   event_id: string
   channel: string
-  external_url: string
-  published_at: string
-  post_text: string
+  external_url: string | null
+  published_at: string | null
+  post_text?: string
   message: string
 }
 
@@ -270,6 +272,24 @@ export function listMyEvents(token: string): Promise<EventItem[]> {
   })
 }
 
+export function updateEvent(eventId: string, payload: EventCreatePayload, token: string): Promise<EventItem> {
+  return request<EventItem>(`${EXTRACTOR_URL}/events/${encodeURIComponent(eventId)}`, {
+    method: 'PUT', body: payload, token,
+  })
+}
+
+export type SubscriberReport = {
+  event_id: string
+  total: number
+  offset: number
+  limit: number
+  participants: { name: string | null; email: string; registered_at: string | null }[]
+}
+
+export function getEventSubscribers(eventId: string, token: string, offset = 0): Promise<SubscriberReport> {
+  return request<SubscriberReport>(`${EXTRACTOR_URL}/events/${encodeURIComponent(eventId)}/subscribers?offset=${offset}&limit=100`, { token })
+}
+
 export function getPublicEventById(eventId: string): Promise<PublicEventApiResponse> {
   return request<PublicEventApiResponse>(`${EXTRACTOR_URL}/events/${encodeURIComponent(eventId)}`, {
     method: 'GET',
@@ -287,15 +307,48 @@ export function subscribeToEvent(
   })
 }
 
-export function publishEventToVk(eventId: string): Promise<PublishVkResponse> {
+export async function publishEventToVk(eventId: string): Promise<PublishVkResponse> {
   if (!window.confirm('Подтвердить публикацию этого мероприятия в ВК?')) {
     return Promise.reject(new ApiError('Публикация отменена'))
   }
-  return request<PublishVkResponse>(`${VK_PUBLISHER_URL}/publish`, {
-    method: 'POST',
-    body: { event_id: eventId, approved: true },
-    token: getAuthToken(),
-  })
+  const storageKey = `vk-pending:${eventId}`
+  const operation = window.localStorage.getItem(storageKey) || crypto.randomUUID()
+  window.localStorage.setItem(storageKey, operation)
+  const token = getAuthToken()
+  const deadline = Date.now() + 150000
+  function finish(result: PublishVkResponse): PublishVkResponse {
+    if (result.persisted !== false) window.localStorage.removeItem(storageKey)
+    return result
+  }
+  try {
+    const result = await request<PublishVkResponse>(`${VK_PUBLISHER_URL}/publish`, {
+      method: 'POST', body: { event_id: eventId, approved: true, request_id: operation }, token,
+    })
+    if (result.status === 'published') return finish(result)
+  } catch (error) {
+    if (error instanceof ApiError && error.status && [400, 401, 403, 404, 422].includes(error.status)) {
+      window.localStorage.removeItem(storageKey)
+      throw error
+    }
+    // A proxy error does not prove that the external side effect failed.
+    // Reconcile only with GET. Never resend POST automatically.
+  }
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    try {
+      const state = await request<PublishVkResponse>(`${VK_PUBLISHER_URL}/publications/${encodeURIComponent(eventId)}/${operation}`, { token })
+      if (state.status === 'published') return finish(state)
+      if (state.status === 'failed') {
+        window.localStorage.removeItem(storageKey)
+        throw new ApiError(state.message, 422)
+      }
+      if (state.status === 'unknown') throw new ApiError(state.message, 409)
+    } catch (error) {
+      if (error instanceof ApiError && error.status && [401, 403, 409, 422].includes(error.status)) throw error
+      // Processing, transient connection failure or a not-yet-visible operation.
+    }
+  }
+  throw new ApiError('Результат публикации пока не подтверждён. Проверьте стену ВК. Повторный запуск проверит ту же операцию, не создавая новый пост.')
 }
 
 export function sendEventMailing(eventId: string): Promise<MailerSendResponse> {

@@ -2,18 +2,29 @@ name: Deploy to Production
 
 on:
   push:
-    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag to deploy to production
+        required: true
+        default: v1.0.0-demo
+        type: string
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     # Этот джоб будет пропущен, если нет секретов (безопасно)
     if: github.repository == 'vstu-sii/sova-so-skakalkoy-zmct'
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
-      - name: Checkout code
+      - name: Checkout release tag
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
 
-      - name: Deploy via SSH
+      - name: Deploy release tag via SSH
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SERVER_HOST }}
@@ -22,5 +33,6 @@ jobs:
           port: 2223
           script: |
             cd /workspace/event-platform
-            git pull origin main
+            git fetch origin --tags --force
+            git checkout "${{ env.RELEASE_TAG }}"
             docker compose -f compose.dev.yml up -d --build
