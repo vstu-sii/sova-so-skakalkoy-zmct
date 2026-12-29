@@ -1,8 +1,9 @@
 # PR с фиксами README в `vstu-sii/uborochka-xd8j`
 
 - **Целевой репозиторий:** `https://github.com/vstu-sii/uborochka-xd8j` (ветка `main`)
-- **Подготовленная ветка с фиксами:** `fix/readme-deploy-check` (коммит `61ae298` в локальном клоне `C:\Users\User\Desktop\uborochka-xd8j`)
-- **Ссылка на PR:** _требуется открыть PR через fork аккаунта `Thanoss-blip`, так как прямой `git push` в чужой репозиторий `vstu-sii/uborochka-xd8j` отклонён с `403 Permission denied`; после создания PR вставьте URL сюда._
+- **Ветка с фиксами в форке:** `https://github.com/Thanoss-blip/uborochka-xd8j/tree/fix/readme-deploy-check` (коммит `61ae298`)
+- **Ссылка для открытия PR (compare/new):** `https://github.com/Thanoss-blip/uborochka-xd8j/pull/new/fix/readme-deploy-check`
+- **Итоговый PR в `vstu-sii/uborochka-xd8j`:** _после нажатия «Create pull request» по ссылке выше вставьте сюда финальный URL вида `https://github.com/vstu-sii/uborochka-xd8j/pull/<номер>`_
 
 ## Что исправлено в `README.md`
 
@@ -13,16 +14,10 @@
 5. Добавлена инструкция локального запуска без Docker и запуска `pytest` с обязательной доустановкой `tests/evals/requirements.txt` (иначе `pytest.ini` падает на `ModuleNotFoundError: No module named 'urllib3'`).
 6. Добавлено примечание про тег `final` для доступа к финальной сборке с `compose.yml` и мониторингом.
 
-## Как отправить PR (3 команды после нажатия Fork на GitHub)
+## Статус отправки PR
 
-1. Нажать **Fork** на странице `https://github.com/vstu-sii/uborochka-xd8j` (создастся `https://github.com/Thanoss-blip/uborochka-xd8j`).
-2. Отправить подготовленную ветку в свой fork:
-   ```bash
-   cd C:\Users\User\Desktop\uborochka-xd8j
-   git remote add fork https://github.com/Thanoss-blip/uborochka-xd8j.git
-   git -c http.sslBackend=openssl push -u fork fix/readme-deploy-check
-   ```
-3. Открыть Pull Request из `Thanoss-blip:fix/readme-deploy-check` в `vstu-sii:main` (по шаблону ниже) и вставить ссылку на PR в начало этого файла.
+1. [x] Fork создан (`https://github.com/Thanoss-blip/uborochka-xd8j`) и ветка `fix/readme-deploy-check` (`61ae298`) отправлена в `fork`.
+2. [ ] Открыть Pull Request на странице `https://github.com/Thanoss-blip/uborochka-xd8j/pull/new/fix/readme-deploy-check` (в `vstu-sii:main` по шаблону ниже) и вставить итоговую ссылку вида `https://github.com/vstu-sii/uborochka-xd8j/pull/<номер>` в заголовок этого файла.
 
 ---
 
