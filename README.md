@@ -1,15 +1,10 @@
 # event-platform
 
-В ветке лабораторной 3 реализован локальный AI baseline на Qwen 2.5 3B:
-FastAPI, Structured Outputs, ограниченные повторы и OpenTelemetry-трассировка.
-Запуск: [lab3-setup](docs/experiments/lab3-setup.md).
-Выбор локальной модели: [ADR-006](docs/adr/006-local-baseline-lab3.md).
-Материалы незамерженной лабы 2 включены в ветку как зависимости.
-Ветка `feature/quality_lab3` добавляет evals, CI и golden dataset v2 поверх AI-кода.
-
 [![CI](https://github.com/vstu-sii/sova-so-skakalkoy-zmct/actions/workflows/ci.yml/badge.svg)](https://github.com/vstu-sii/sova-so-skakalkoy-zmct/actions/workflows/ci.yml)
 
 Платформа для экспертов: один анонс — сайт мероприятия + пост во ВК + email-рассылка.
+
+**Финальный релизный тег курса:** `final` (см. [`RELEASE.md`](RELEASE.md), [`docs/deploy.md`](docs/deploy.md)).
 
 ---
 
@@ -58,31 +53,73 @@ FastAPI, Structured Outputs, ограниченные повторы и OpenTele
 - Docker Compose 2.20+
 - Git
 
-### Запуск
+### Запуск (базовый стек без LLM)
 
 ```bash
 git clone https://github.com/vstu-sii/sova-so-skakalkoy-zmct.git
 cd sova-so-skakalkoy-zmct
-cp .env.example .env
-docker compose up -d --build
+git checkout final
+cp .env.example .env   # PowerShell: Copy-Item .env.example .env
+docker compose -f compose.dev.yml config --quiet
+docker compose -f compose.dev.yml up -d --build
 ```
 
-### Миграция БД
+Файл `.env` обязателен перед запуском (в `compose.dev.yml` переменная `JWT_SECRET` передаётся без значения по умолчанию). Схема `database/migrations/001_initial.sql` автоматически применяется при первой инициализации чистого volume БД. Если БД поднималась от более ранней версии, примените идемпотентную миграцию:
 
 ```bash
-Get-Content database\migrations\001_initial.sql | docker compose exec -T db psql -U event_platform -d event_platform
+# Linux/macOS:
+docker compose -f compose.dev.yml exec -T db psql -U event_platform -d event_platform < database/migrations/002_add_expert_password_hash.sql
+# Windows PowerShell:
+Get-Content database\migrations\002_add_expert_password_hash.sql | docker compose -f compose.dev.yml exec -T db psql -U event_platform -d event_platform
 ```
 
-Фронтенд: http://localhost:3000
-Extractor API: http://localhost:8001/docs
+- Фронтенд: http://localhost:8010
+- Extractor API (Swagger): http://localhost:8001/docs
+- API Gateway: http://localhost:8000
+
+### Поднять через год (воспроизводимая инструкция с тега `final` и LLM)
+
+Все зависимости Python зафиксированы в `services/*/requirements.lock`, фронтенд — в `frontend/package-lock.json`, инфраструктурные образы (`postgres:16-alpine`, `redis:7-alpine`, `ollama/ollama:0.40.13`, `nginx:alpine`) — в `compose.dev.yml` и `RELEASE.md`.
+
+```bash
+git clone https://github.com/vstu-sii/sova-so-skakalkoy-zmct.git
+cd sova-so-skakalkoy-zmct
+git checkout final
+cp .env.example .env   # PowerShell: Copy-Item .env.example .env
+
+# Проверка конфигурации и запуск полного стека с локальной LLM (профиль ai)
+docker compose -f compose.dev.yml --profile ai config --quiet
+docker compose -f compose.dev.yml --profile ai up -d --build
+
+# Загрузка зафиксированных моделей в Ollama (требуется только один раз для volume ollama_data)
+docker compose -f compose.dev.yml exec -T ollama ollama pull qwen2.5:1.5b
+docker compose -f compose.dev.yml exec -T ollama ollama pull qwen2.5:0.5b
+```
+
+Проверка готовности всех сервисов после старта:
+
+```bash
+curl --fail http://localhost:8001/health
+curl --fail http://localhost:8001/ready
+curl --fail http://localhost:8002/health
+curl --fail http://localhost:8003/ready
+curl --fail http://localhost:8004/ready
+curl --fail -o /dev/null -w "%{http_code}\n" http://localhost:8010
+```
+
+Сборка чистого архива исходников из тега `final` (без `.env`, локальных кешей и артефактов):
+
+```bash
+git archive --format=tar.gz -o event-platform-final.tar.gz final
+```
 
 ### Остановка
 
 ```bash
-docker compose down
+docker compose -f compose.dev.yml --profile ai down
 ```
 
-Удалить данные БД и Redis: `docker compose down -v`.
+Удалить данные БД, Redis и моделей: `docker compose -f compose.dev.yml --profile ai down -v`.
 
 ---
 
@@ -217,7 +254,9 @@ event-platform/
 
 ## Документация
 
-- [docs/deploy.md](docs/deploy.md) — инструкция по деплою
+- [docs/deploy.md](docs/deploy.md) — инструкция по деплою, фриз прода и история выкаток
+- [RELEASE.md](RELEASE.md) — зафиксированные версии зависимостей, моделей и образов (`v1.0.0-demo` / `final`)
+- [reviews/uborochka-xd8j/](reviews/uborochka-xd8j/deploy-check.md) — внешнее ревью Delivery (Lab 7: протокол развёртывания, инфра-ревью, PR с фиксами README)
 - [docs/onboarding.md](docs/onboarding.md) — гайд для новых участников
 - [docs/agent-workflow.md](docs/agent-workflow.md) — отчёт агентной разработки
 - [CONTRIBUTING.md](CONTRIBUTING.md) — правила веток и PR
@@ -249,13 +288,14 @@ event-platform/
 
 ## Демо
 
-Прод: https://tanya-lab.88-87-92-145.sslip.io/
+Прод: https://tanya-lab.88-87-92-145.sslip.io/ (релизный тег `v1.0.0-demo` / финальный срез `final`, работает до конца семестра)
 
 Локально:
 ```bash
-docker compose up -d --build
+cp .env.example .env
+docker compose -f compose.dev.yml up -d --build
 ```
-Фронтенд: http://localhost:3000
+Фронтенд: http://localhost:8010
 Extractor API: http://localhost:8001/docs
 
 ---
